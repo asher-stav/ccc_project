@@ -50,6 +50,36 @@ Install:
 - Python development headers
 - pytest, for tests
 
+## Quick Install And Test
+
+```bash
+cd /home/almogzh/ccc_project
+
+python3 -m pip install --user pybind11 pytest
+
+cd /tmp
+
+git clone https://github.com/microsoft/SEAL.git
+
+cd SEAL
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+cmake --build build -j
+
+sudo cmake --install build
+
+cd /home/almogzh/ccc_project
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+cmake --build build -j
+
+PYTHONPATH=build/python python3 -c "from ccc_he import SealHE; print(SealHE().slot_count)"
+
+PYTHONPATH=build/python python3 -m pytest -q
+```
+
 On Ubuntu-like systems, pybind11 can often be installed with:
 
 ```bash
