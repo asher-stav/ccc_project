@@ -52,10 +52,17 @@ Install:
 
 ## Quick Install And Test
 
-```bash
-cd /home/almogzh/ccc_project
+Run the setup script:
 
-python3 -m pip install --user pybind11 pytest
+```bash
+./installations.sh
+```
+
+Or run the commands manually:
+
+```bash
+
+python3 -m pip install --user -r requirements.txt
 
 cd /tmp
 
@@ -69,7 +76,6 @@ cmake --build build -j
 
 sudo cmake --install build
 
-cd /home/almogzh/ccc_project
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
