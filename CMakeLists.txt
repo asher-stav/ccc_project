@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SEAL REQUIRED)
+find_package(helib REQUIRED)
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 find_package(pybind11 CONFIG QUIET)
 if(NOT pybind11_FOUND)
@@ -24,11 +25,12 @@ endif()
 pybind11_add_module(_ccc_he
     cpp/src/HEApproxOps.cpp
     cpp/src/SealBackend.cpp
+    cpp/src/HelibBackend.cpp
     cpp/src/bindings.cpp
 )
 
 target_include_directories(_ccc_he PRIVATE cpp/include)
-target_link_libraries(_ccc_he PRIVATE SEAL::seal)
+target_link_libraries(_ccc_he PRIVATE SEAL::seal helib)
 
 set_target_properties(_ccc_he PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/python/ccc_he"

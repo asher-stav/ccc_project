@@ -1,5 +1,6 @@
 #include "he/HEApproxOps.hpp"
 #include "he/SealBackend.hpp"
+#include "he/HelibBackend.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -151,6 +152,131 @@ private:
     HEApproxOps approx_;
 };
 
+class PyHelibHE {
+public:
+    explicit PyHelibHE(const HEConfig& config = HEConfig{})
+        : backend_(std::make_shared<HelibBackend>(config)), approx_(backend_)
+    {
+    }
+
+    PyEncryptedVector encrypt(const std::vector<double>& values)
+    {
+        return PyEncryptedVector(backend_->encrypt(values));
+    }
+
+    std::vector<double> decrypt(const PyEncryptedVector& value)
+    {
+        return backend_->decrypt(value.value);
+    }
+
+    PyEncryptedVector add(const PyEncryptedVector& a, const PyEncryptedVector& b)
+    {
+        return PyEncryptedVector(backend_->add(a.value, b.value));
+    }
+
+    PyEncryptedVector sub(const PyEncryptedVector& a, const PyEncryptedVector& b)
+    {
+        return PyEncryptedVector(backend_->sub(a.value, b.value));
+    }
+
+    PyEncryptedVector mul(const PyEncryptedVector& a, const PyEncryptedVector& b)
+    {
+        return PyEncryptedVector(backend_->mul(a.value, b.value));
+    }
+
+    PyEncryptedVector add_plain(const PyEncryptedVector& a, const std::vector<double>& plain)
+    {
+        return PyEncryptedVector(backend_->add_plain(a.value, plain));
+    }
+
+    PyEncryptedVector sub_plain(const PyEncryptedVector& a, const std::vector<double>& plain)
+    {
+        return PyEncryptedVector(backend_->sub_plain(a.value, plain));
+    }
+
+    PyEncryptedVector mul_plain(const PyEncryptedVector& a, const std::vector<double>& plain)
+    {
+        return PyEncryptedVector(backend_->mul_plain(a.value, plain));
+    }
+
+    PyEncryptedVector rotate(const PyEncryptedVector& a, int steps)
+    {
+        return PyEncryptedVector(backend_->rotate(a.value, steps));
+    }
+
+    PyEncryptedVector polynomial_eval(const PyEncryptedVector& x, const std::vector<double>& coeffs)
+    {
+        return PyEncryptedVector(approx_.polynomial_eval(x.value, coeffs));
+    }
+
+    PyEncryptedVector reciprocal(const PyEncryptedVector& x)
+    {
+        return PyEncryptedVector(approx_.reciprocal(x.value));
+    }
+
+    PyEncryptedVector divide(const PyEncryptedVector& numerator, const PyEncryptedVector& denominator)
+    {
+        return PyEncryptedVector(approx_.divide(numerator.value, denominator.value));
+    }
+
+    PyEncryptedVector log(const PyEncryptedVector& x)
+    {
+        return PyEncryptedVector(approx_.log(x.value));
+    }
+
+    PyEncryptedVector sigmoid(const PyEncryptedVector& x)
+    {
+        return PyEncryptedVector(approx_.sigmoid(x.value));
+    }
+
+    PyEncryptedVector compare_greater(const PyEncryptedVector& a, const PyEncryptedVector& b)
+    {
+        return PyEncryptedVector(approx_.compare_greater(a.value, b.value));
+    }
+
+    PyEncryptedVector entropy(const std::vector<PyEncryptedVector>& probabilities)
+    {
+        std::vector<EncVectorPtr> values;
+        values.reserve(probabilities.size());
+        for (const auto& probability : probabilities) {
+            values.push_back(probability.value);
+        }
+        return PyEncryptedVector(approx_.entropy(values));
+    }
+
+    PyEncryptedVector information_gain(
+        const PyEncryptedVector& parent_entropy,
+        const std::vector<PyEncryptedVector>& child_weights,
+        const std::vector<PyEncryptedVector>& child_entropies)
+    {
+        std::vector<EncVectorPtr> weights;
+        std::vector<EncVectorPtr> entropies;
+        weights.reserve(child_weights.size());
+        entropies.reserve(child_entropies.size());
+        for (const auto& weight : child_weights) {
+            weights.push_back(weight.value);
+        }
+        for (const auto& entropy : child_entropies) {
+            entropies.push_back(entropy.value);
+        }
+        return PyEncryptedVector(approx_.information_gain(parent_entropy.value, weights, entropies));
+    }
+
+    PyEncryptedVector sum_slots(const PyEncryptedVector& x, std::size_t count)
+    {
+        return PyEncryptedVector(approx_.sum_slots(x.value, count));
+    }
+
+    std::size_t slot_count() const
+    {
+        return backend_->slot_count();
+    }
+
+private:
+    std::shared_ptr<HelibBackend> backend_;
+    HEApproxOps approx_;
+};
+
 }  // namespace ccc::he
 
 PYBIND11_MODULE(_ccc_he, m)
@@ -190,4 +316,26 @@ PYBIND11_MODULE(_ccc_he, m)
         .def("information_gain", &ccc::he::PySealHE::information_gain)
         .def("sum_slots", &ccc::he::PySealHE::sum_slots)
         .def_property_readonly("slot_count", &ccc::he::PySealHE::slot_count);
+
+    py::class_<ccc::he::PyHelibHE>(m, "HelibHE")
+        .def(py::init<const ccc::he::HEConfig&>(), py::arg("config") = ccc::he::HEConfig{})
+        .def("encrypt", &ccc::he::PyHelibHE::encrypt)
+        .def("decrypt", &ccc::he::PyHelibHE::decrypt)
+        .def("add", &ccc::he::PyHelibHE::add)
+        .def("sub", &ccc::he::PyHelibHE::sub)
+        .def("mul", &ccc::he::PyHelibHE::mul)
+        .def("add_plain", &ccc::he::PyHelibHE::add_plain)
+        .def("sub_plain", &ccc::he::PyHelibHE::sub_plain)
+        .def("mul_plain", &ccc::he::PyHelibHE::mul_plain)
+        .def("rotate", &ccc::he::PyHelibHE::rotate)
+        .def("polynomial_eval", &ccc::he::PyHelibHE::polynomial_eval)
+        .def("reciprocal", &ccc::he::PyHelibHE::reciprocal)
+        .def("divide", &ccc::he::PyHelibHE::divide)
+        .def("log", &ccc::he::PyHelibHE::log)
+        .def("sigmoid", &ccc::he::PyHelibHE::sigmoid)
+        .def("compare_greater", &ccc::he::PyHelibHE::compare_greater)
+        .def("entropy", &ccc::he::PyHelibHE::entropy)
+        .def("information_gain", &ccc::he::PyHelibHE::information_gain)
+        .def("sum_slots", &ccc::he::PyHelibHE::sum_slots)
+        .def_property_readonly("slot_count", &ccc::he::PyHelibHE::slot_count);
 }
