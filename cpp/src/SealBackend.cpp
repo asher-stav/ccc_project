@@ -39,9 +39,9 @@ SealBackend::SealBackend(const HEConfig& config)
     seal::EncryptionParameters parms(seal::scheme_type::ckks);
     parms.set_poly_modulus_degree(config_.poly_modulus_degree);
     parms.set_coeff_modulus(
-        seal::CoeffModulus::Create(config_.poly_modulus_degree, config_.coeff_modulus_bits));
+        seal::CoeffModulus::Create(this->config_.poly_modulus_degree, this->config_.coeff_modulus_bits));
 
-    context_ = std::make_shared<seal::SEALContext>(parms);
+    this->context_ = std::make_shared<seal::SEALContext>(parms);
     if (!context_->parameters_set()) {
         throw std::invalid_argument("invalid Microsoft SEAL CKKS parameters");
     }
