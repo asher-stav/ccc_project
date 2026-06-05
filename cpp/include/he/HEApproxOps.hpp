@@ -11,6 +11,8 @@ class HEApproxOps {
 public:
     explicit HEApproxOps(std::shared_ptr<HEBackend> backend);
 
+    // Coefficients are ordered as {a_0, a_1, ..., a_n} for
+    // a_0 + a_1*x + ... + a_n*x^n.
     EncVectorPtr polynomial_eval(const EncVectorPtr& x, const std::vector<double>& coeffs);
     EncVectorPtr reciprocal(const EncVectorPtr& x);
     EncVectorPtr divide(const EncVectorPtr& numerator, const EncVectorPtr& denominator);
