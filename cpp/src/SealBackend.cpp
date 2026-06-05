@@ -133,7 +133,7 @@ EncVectorPtr SealBackend::mul(const EncVectorPtr& a, const EncVectorPtr& b)
 
 EncVectorPtr SealBackend::add_plain(const EncVectorPtr& a, const std::vector<double>& plain)
 {
-    auto encrypted = as_seal(a).ciphertext;
+    const auto& encrypted = as_seal(a).ciphertext;
     auto encoded = encode_plain(plain, encrypted.parms_id(), encrypted.scale(), a->size());
 
     seal::Ciphertext result;
@@ -144,7 +144,7 @@ EncVectorPtr SealBackend::add_plain(const EncVectorPtr& a, const std::vector<dou
 
 EncVectorPtr SealBackend::sub_plain(const EncVectorPtr& a, const std::vector<double>& plain)
 {
-    auto encrypted = as_seal(a).ciphertext;
+    const auto& encrypted = as_seal(a).ciphertext;
     auto encoded = encode_plain(plain, encrypted.parms_id(), encrypted.scale(), a->size());
 
     seal::Ciphertext result;
@@ -155,7 +155,7 @@ EncVectorPtr SealBackend::sub_plain(const EncVectorPtr& a, const std::vector<dou
 
 EncVectorPtr SealBackend::mul_plain(const EncVectorPtr& a, const std::vector<double>& plain)
 {
-    auto encrypted = as_seal(a).ciphertext;
+    const auto& encrypted = as_seal(a).ciphertext;
     auto encoded = encode_plain(plain, encrypted.parms_id(), encrypted.scale(), a->size());
 
     seal::Ciphertext result;
@@ -167,7 +167,7 @@ EncVectorPtr SealBackend::mul_plain(const EncVectorPtr& a, const std::vector<dou
 
 EncVectorPtr SealBackend::rotate(const EncVectorPtr& a, int steps)
 {
-    auto encrypted = as_seal(a).ciphertext;
+    const auto& encrypted = as_seal(a).ciphertext;
 
     seal::Ciphertext result;
     evaluator_->rotate_vector(encrypted, steps, galois_keys_, result);
@@ -177,7 +177,7 @@ EncVectorPtr SealBackend::rotate(const EncVectorPtr& a, int steps)
 
 EncVectorPtr SealBackend::negate(const EncVectorPtr& a)
 {
-    auto encrypted = as_seal(a).ciphertext;
+    const auto& encrypted = as_seal(a).ciphertext;
 
     seal::Ciphertext result;
     evaluator_->negate(encrypted, result);
