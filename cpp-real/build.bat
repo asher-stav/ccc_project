@@ -22,7 +22,9 @@ cmake --build build
 
 if %ERRORLEVEL% equ 0 (
     echo.
-    echo Build successful! You can run the test with: .\cpp-real\build\Debug\test_linear_regression.exe
+    echo Build successful! You can run the tests with: 
+    echo linear regression with seal: .\cpp-real\build\Debug\test_lr_seal.exe
+    echo decision tree with seal: .\cpp-real\build\Debug\test_dt_seal.exe
 ) else (
     echo.
     echo Build failed!

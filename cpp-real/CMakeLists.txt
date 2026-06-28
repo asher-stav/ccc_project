@@ -23,11 +23,19 @@ set(SEAL_USE_MSGSL OFF CACHE BOOL "Use Microsoft GSL" FORCE)
 
 FetchContent_MakeAvailable(SEAL)
 
-# Add our server library
-add_library(linear_regression_seal src/LinearRegressionServer.cpp)
+# Add Linear Regression library
+add_library(linear_regression_seal src/LinearRegressionSeal.cpp)
 target_include_directories(linear_regression_seal PUBLIC include)
 target_link_libraries(linear_regression_seal PUBLIC SEAL::seal)
 
-# Add test executable
-add_executable(test_linear_regression src/test_main.cpp)
-target_link_libraries(test_linear_regression PRIVATE linear_regression_seal)
+# Add Decision Tree library
+add_library(decision_tree_seal src/DecisionTreeSeal.cpp)
+target_include_directories(decision_tree_seal PUBLIC include)
+target_link_libraries(decision_tree_seal PUBLIC SEAL::seal)
+
+# Add test executables
+add_executable(test_lr_seal src/test_lr_seal.cpp)
+target_link_libraries(test_lr_seal PRIVATE linear_regression_seal)
+
+add_executable(test_dt_seal src/test_dt_seal.cpp)
+target_link_libraries(test_dt_seal PRIVATE decision_tree_seal)
