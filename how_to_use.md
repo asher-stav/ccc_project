@@ -1,61 +1,92 @@
-First, you need pybind11 and CMake. For that, we use conda and create a virtual environment
+# Environment Setup and Compilation Guide
 
-`conda create -n he_env python=3.13 pybind11 cmake -c conda-forge -y`
+This guide walks you through setting up a localized Python environment, installing global homomorphic encryption libraries (SEAL and HElib), and building the core project.
 
-`conda activate he_env`.
+---
 
-Now, we need to install GMP. For that, we use the commands
+## Phase 1: Python & Environment Isolation
 
-`sudo apt update`
+We use Conda to manage Python dependencies and ensure the correct `pybind11` and `CMake` headers align with the active Python binary.
 
-`sudo apt install build-essential libgmp-dev libntl-dev git -y`
+```bash
+# Create a dedicated environment with Python 3.13
+conda create -n he_env python=3.13 pybind11 cmake -c conda-forge -y
 
-Next, we build Microsoft SEAL:
+# Activate the environment
+conda activate he_env
+```
 
-`cd ~`
+## Phase 2: System Prerequisites
+HElib relies heavily on GNU Multiple Precision Arithmetic (GMP) and the Number Theory Library (NTL). Install these dependencies along with essential build utilities globally:
 
-`git clone https://github.com/microsoft/SEAL.git`
+```bash
+sudo apt update
+sudo apt install build-essential libgmp-dev libntl-dev git -y
+```
 
-`cd SEAL`
+## Phase 3: Building Third-Party Libraries
+1. Microsoft SEAL
+Clone, compile, and install Microsoft SEAL globally into /usr/local/:
 
-`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`
+```bash
+cd ~
+git clone https://github.com/microsoft/SEAL.git
+cd SEAL
 
-`cmake --build build -j4`
+# Configure, build, and install
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+sudo cmake --install build
+```
+2. HElib
+Clone, compile, and install HElib globally into /usr/local/:
 
-`sudo cmake --install build`
+```bash
+cd ~
+git clone https://github.com/homenc/HElib.git
+cd HElib
+mkdir build && cd build
 
-After that, we build HElib:
+# Configure, build, and install
+cmake -DCMAKE_BUILD_TYPE=Release ..
+make -j4
+sudo make install
+```
+## Phase 4: Compiling the Project Backend
+Once all global dependencies are satisfied, initialize and build your custom workspace compilation tree.
 
-`cd ~`
+```bash
+cd ~/ccc_project
+mkdir build && cd build
+```
 
-`git clone https://github.com/homenc/HElib.git`
+# Clear any stale artifacts and generate build targets
+```bash
+rm -rf *
+cmake ..
+make -j4
+```
+### Path Configuration
+Before running Python scripts, point your environment's look-up path to the newly compiled shared object directory:
 
-`cd HElib`
+```bash
+export PYTHONPATH="/path/to/ccc_project/build/python"
+```
+💡 Tip: You can now navigate to your script environment and run your tests successfully!
 
-`mkdir build & cd build`
+### Maintenance & Rebuild Workflows
+Whenever modifying the native C++ source tree, use the following workflows inside the `build/` directory depending on the scope of the change:
 
-`cmake -DCMAKE_BUILD_TYPE=Release ..`
+### If you modified code inside an existing file:
+No reconfiguration is necessary. Simply recompile the affected objects:
 
-`make -j4`
+```bash
+make -j4
+```
+### If you added a brand new C++ file or modified CMake configuration:
+Force CMake to update its internal build graph before compiling:
 
-`sudo make install`
-
-Ok, after we did that we connect everything to the ccc_project:
-
-`cd ccc_project`
-
-`mkdir build`
-
-`cd build`
-
-`rm -rf *`
-
-`cmake ..`
-
-`make -j4`
-
-Then you should set your Python Path:
-
-`export PYTHONPATH="/path/to/ccc_project/build/python"`
-
-With that, you can run your tests!!!
+```bash
+cmake ..
+make -j4
+```
