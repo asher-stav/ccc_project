@@ -100,10 +100,32 @@ def test_sum_slots_and_linear_regression_inference_example():
     bias = 0.3
 
     encrypted_features = he.encrypt(features)
-    weighted_terms = he.mul_plain(encrypted_features, weights)
-    summed_terms = he.sum_slots(weighted_terms, len(features))
-    prediction = he.add_plain(summed_terms, [bias])
+    prediction = he.run_linear_regression(
+        encrypted_features,
+        weights,
+        bias
+    )
 
     decrypted_prediction = he.decrypt(prediction)[0]
     expected_prediction = bias + sum(w * x for w, x in zip(weights, features))
     assert abs(decrypted_prediction - expected_prediction) < 5e-2
+    
+def benchmark_linear_regression():
+    he = HelibHE()
+    
+    features = [0.2, 0.3, 0.1, 1.4]
+    weights = [0.3, 1, 54, 3.4]
+    bias = 0.3
+    iterations = 10
+    
+    encrypted_features = he.encrypt(features)
+    time = he.benchmark_run_linear_regression(
+        encrypted_features,
+        weights,
+        bias, 
+        iterations
+    )
+    print("average time for encrypted linear regression:", time, "miliseconds.")
+
+if __name__ == "__main__":
+    benchmark_linear_regression()
