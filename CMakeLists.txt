@@ -27,6 +27,7 @@ pybind11_add_module(_ccc_he
     cpp/src/SealBackend.cpp
     cpp/src/HelibBackend.cpp
     cpp/src/bindings.cpp
+    cpp/src/inference.cpp
 )
 
 target_include_directories(_ccc_he PRIVATE cpp/include)
