@@ -44,6 +44,9 @@ build/
 Build/
 build-*/
 
+#dependencies
+third_party/
+
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt
@@ -67,3 +70,7 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# python cache
+__pycache__/
+python/__pycache__/
