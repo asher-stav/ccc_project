@@ -18,8 +18,8 @@ helib::Ctxt DecisionTreeHelib::eval_greater_than(const helib::Ctxt& feature, dou
     z -= ptxt_thresh;
     
     // Iterative Polynomial Composition: f(z) = 1.5*z - 0.5*z^3
-    // We use N = 3 iterations as proposed
-    int iterations = 3;
+    // We use N = 1 iterations to match SEAL and fit depth
+    int iterations = 1;
     for (int i = 0; i < iterations; ++i) {
         helib::Ctxt z_cubed = z;
         z_cubed.multiplyBy(z); // z^2

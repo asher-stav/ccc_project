@@ -25,6 +25,7 @@ if [ $? -eq 0 ]; then
     echo "decision tree with seal:     ./build/test_dt_seal"
     echo "linear regression with helib: ./build/test_lr_helib"
     echo "decision tree with helib:     ./build/test_dt_helib"
+    echo "decision tree with helib boolean: ./build/test_dt_helib_boolean"
 else
     echo ""
     echo "Build failed!"

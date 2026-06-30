@@ -58,6 +58,12 @@ add_library(decision_tree_helib src/DecisionTreeHelib.cpp)
 target_include_directories(decision_tree_helib PUBLIC include)
 target_link_libraries(decision_tree_helib PUBLIC helib)
 
+# Add Decision Tree HElib Boolean library
+add_library(decision_tree_helib_boolean src/DecisionTreeHelibBoolean.cpp)
+target_include_directories(decision_tree_helib_boolean PUBLIC include)
+target_link_libraries(decision_tree_helib_boolean PUBLIC helib)
+
+
 # Add test executables
 add_executable(test_lr_seal src/test_lr_seal.cpp)
 target_link_libraries(test_lr_seal PRIVATE linear_regression_seal)
@@ -70,3 +76,6 @@ target_link_libraries(test_lr_helib PRIVATE linear_regression_helib)
 
 add_executable(test_dt_helib src/test_dt_helib.cpp)
 target_link_libraries(test_dt_helib PRIVATE decision_tree_helib)
+
+add_executable(test_dt_helib_boolean src/test_dt_helib_boolean.cpp)
+target_link_libraries(test_dt_helib_boolean PRIVATE decision_tree_helib_boolean)

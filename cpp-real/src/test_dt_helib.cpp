@@ -101,8 +101,8 @@ int main() {
     cout << "Setting up HElib parameters for Decision Tree..." << endl;
     
     // 1. Setup HElib parameters
-    long m = 16384; 
-    long bits = 150; // Needs somewhat larger depth for DT
+    long m = 65536; 
+    long bits = 600; // Increased to support deep tree operations
     long c = 2;
     long precision = 40;
     

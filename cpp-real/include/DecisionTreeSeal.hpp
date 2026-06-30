@@ -3,10 +3,10 @@
 #include <vector>
 #include <memory>
 #include <stdexcept>
+#include "TreeNode.hpp"
 
 namespace ccc {
 
-#include "TreeNode.hpp"
 
 class DecisionTreeSeal {
 public:
