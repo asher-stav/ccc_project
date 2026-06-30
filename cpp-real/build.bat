@@ -25,6 +25,8 @@ if %ERRORLEVEL% equ 0 (
     echo Build successful! You can run the tests with: 
     echo linear regression with seal: .\cpp-real\build\Debug\test_lr_seal.exe
     echo decision tree with seal: .\cpp-real\build\Debug\test_dt_seal.exe
+    echo linear regression with helib: .\cpp-real\build\Debug\test_lr_helib.exe
+    echo decision tree with helib: .\cpp-real\build\Debug\test_dt_helib.exe
 ) else (
     echo.
     echo Build failed!
