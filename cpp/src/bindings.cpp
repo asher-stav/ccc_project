@@ -10,10 +10,18 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <chrono> // for benchmarking
 
 namespace py = pybind11;
 
 namespace ccc::he {
+
+EncVectorPtr run_linear_regression(
+    const std::shared_ptr<HelibBackend>& backend,
+    HEApproxOps& approx,
+    const EncVectorPtr& features,
+    const std::vector<double>& weights,
+    double bias);
 
 class PyEncryptedVector {
 public:
@@ -262,6 +270,40 @@ public:
         return PyEncryptedVector(approx_.information_gain(parent_entropy.value, weights, entropies));
     }
 
+    PyEncryptedVector run_linear_regression(const PyEncryptedVector& encrypted_features, const std::vector<double>& weights, double bias) 
+    {
+        // 1. Pass the underlying C++ pointers to inference.cpp
+        auto raw_result = ccc::he::run_linear_regression(
+            backend_, 
+            approx_, 
+            encrypted_features.value, 
+            weights, 
+            bias
+        );
+        
+        // 2. Wrap the resulting pointer back into the Python object
+        return PyEncryptedVector(raw_result);
+    }
+
+    double benchmark_run_linear_regression(const PyEncryptedVector& encrypted_features, const std::vector<double>& weights, double bias, long iterations)
+    {
+        auto start_time = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < iterations; i++) {
+            ccc::he::run_linear_regression(
+                backend_, 
+                approx_, 
+                encrypted_features.value, 
+                weights, 
+                bias
+            );
+        }
+        auto end_time = std::chrono::high_resolution_clock::now();
+        auto total_time = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+        double total_ms = static_cast<double>(total_time) / 1000.0;
+        double average_ms = total_ms / static_cast<double>(iterations);
+        return average_ms;
+    }
+
     PyEncryptedVector sum_slots(const PyEncryptedVector& x, std::size_t count)
     {
         return PyEncryptedVector(approx_.sum_slots(x.value, count));
@@ -337,5 +379,7 @@ PYBIND11_MODULE(_ccc_he, m)
         .def("entropy", &ccc::he::PyHelibHE::entropy)
         .def("information_gain", &ccc::he::PyHelibHE::information_gain)
         .def("sum_slots", &ccc::he::PyHelibHE::sum_slots)
-        .def_property_readonly("slot_count", &ccc::he::PyHelibHE::slot_count);
+        .def_property_readonly("slot_count", &ccc::he::PyHelibHE::slot_count)
+        .def("run_linear_regression", &ccc::he::PyHelibHE::run_linear_regression, "Run encrypted linear regression")
+        .def("benchmark_run_linear_regression", &ccc::he::PyHelibHE::benchmark_run_linear_regression, "Benchmark encrypted linear regression");
 }
