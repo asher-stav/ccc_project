@@ -7,6 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SEAL REQUIRED)
 find_package(helib REQUIRED)
+find_library(TFHE_LIBRARY NAMES tfhe-spqlios-fma tfhe PATHS /usr/local/lib REQUIRED)
+find_path(TFHE_INCLUDE_DIR NAMES tfhe/tfhe.h PATHS /usr/local/include REQUIRED)
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 find_package(pybind11 CONFIG QUIET)
 if(NOT pybind11_FOUND)
@@ -27,10 +29,12 @@ pybind11_add_module(_ccc_he
     cpp/src/SealBackend.cpp
     cpp/src/HelibBackend.cpp
     cpp/src/bindings.cpp
+    cpp/src/tfhe/TFHEBackend.cpp
+    cpp/src/tfhe/tfhe_bindings.cpp
 )
 
-target_include_directories(_ccc_he PRIVATE cpp/include)
-target_link_libraries(_ccc_he PRIVATE SEAL::seal helib)
+target_include_directories(_ccc_he PRIVATE cpp/include ${TFHE_INCLUDE_DIR})
+target_link_libraries(_ccc_he PRIVATE SEAL::seal helib ${TFHE_LIBRARY})
 
 set_target_properties(_ccc_he PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/python/ccc_he"

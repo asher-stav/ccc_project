@@ -279,8 +279,14 @@ private:
 
 }  // namespace ccc::he
 
+namespace ccc::tfhe {
+    void init_tfhe_bindings(py::module_& m);
+}
+
 PYBIND11_MODULE(_ccc_he, m)
 {
+    m.doc() = "CCC Homomorphic Encryption C++ Backend";
+
     py::class_<ccc::he::HEConfig>(m, "HEConfig")
         .def(py::init<>())
         .def_readwrite("poly_modulus_degree", &ccc::he::HEConfig::poly_modulus_degree)
@@ -338,4 +344,6 @@ PYBIND11_MODULE(_ccc_he, m)
         .def("information_gain", &ccc::he::PyHelibHE::information_gain)
         .def("sum_slots", &ccc::he::PyHelibHE::sum_slots)
         .def_property_readonly("slot_count", &ccc::he::PyHelibHE::slot_count);
+
+    ccc::tfhe::init_tfhe_bindings(m);
 }
