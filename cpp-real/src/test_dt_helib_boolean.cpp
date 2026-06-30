@@ -5,7 +5,6 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include <complex>
 
 using namespace std;
 using namespace ccc;
@@ -57,31 +56,39 @@ void run_test(const string& test_name, const vector<double>& input,
     int expected_hard_class = evaluate_hard_tree(0, tree, input);
 
     // 2. Run the Homomorphic Encryption Server
-    vector<helib::Ctxt> encrypted_input;
+    vector<vector<helib::Ctxt>> encrypted_input_bits;
+    int num_bits = 8;
     for (double val : input) {
-        std::vector<std::complex<double>> vec(context.getEA().size(), val);
-        helib::Ptxt<helib::CKKS> pt(context, vec);
-        helib::Ctxt ct(public_key);
-        public_key.Encrypt(ct, pt);
-        encrypted_input.push_back(ct);
+        long int_val = static_cast<long>(val);
+        vector<helib::Ctxt> feature_bits;
+        for (int i = 0; i < num_bits; ++i) {
+            long bit_val = (int_val >> i) & 1;
+            std::vector<long> vec(context.getEA().size(), bit_val);
+            helib::Ptxt<helib::BGV> pt(context, vec);
+            helib::Ctxt ct(public_key);
+            public_key.Encrypt(ct, pt);
+            feature_bits.push_back(ct);
+        }
+        encrypted_input_bits.push_back(feature_bits);
     }
 
-    helib::Ctxt result_ct = encrypted_input[0]; // dummy initialization
+    helib::Ctxt result_ct = encrypted_input_bits[0][0]; // dummy initialization
     try {
-        result_ct = server.predict(encrypted_input, leaf_classes);
+        result_ct = server.predict(encrypted_input_bits, leaf_classes);
     } catch (const std::exception& e) {
         cout << "[ERROR] Exception caught during prediction: " << e.what() << endl;
         return;
     }
 
-    helib::Ptxt<helib::CKKS> result_pt(context);
+    helib::Ptxt<helib::BGV> result_pt(context);
     secret_key.Decrypt(result_pt, result_ct);
 
     // Slice the decoded result to only show our classes
     size_t num_classes = leaf_classes[0].size();
     vector<double> predicted_probs;
     for (size_t i = 0; i < num_classes; ++i) {
-        predicted_probs.push_back(std::real(result_pt[i]));
+        long val = static_cast<long>(result_pt[i]);
+        predicted_probs.push_back(static_cast<double>(val));
     }
 
     // Client-side Argmax
@@ -98,18 +105,20 @@ void run_test(const string& test_name, const vector<double>& input,
 }
 
 int main() {
-    cout << "Setting up HElib parameters for Decision Tree..." << endl;
+    cout << "Setting up HElib parameters for Decision Tree (BGV Mode)..." << endl;
     
-    // 1. Setup HElib parameters
-    long m = 65536; 
-    long bits = 600; // Increased to support deep tree operations
+    // 1. Setup HElib parameters for BGV
+    long m = 21845; // Must be coprime to p=2
+    long p = 2;
+    long r = 1;
+    long bits = 300; 
     long c = 2;
-    long precision = 40;
     
-    helib::Context context = helib::ContextBuilder<helib::CKKS>()
+    helib::Context context = helib::ContextBuilder<helib::BGV>()
         .m(m)
+        .p(p)
+        .r(r)
         .bits(bits)
-        .precision(precision)
         .c(c)
         .build();
 
@@ -126,10 +135,11 @@ int main() {
     cout << "   TEST SUITE 1: DEPTH 2 TREE" << endl;
     cout << "==================================================" << endl;
 
+    // We will test with numbers up to 255. 
     vector<TreeNode> tree1 = {
-        TreeNode::GreaterThan(0, 0.0, 1, 2),
-        TreeNode::EqualTo(1, 0.0, 3, 4),
-        TreeNode::EqualTo(1, 1.0, 5, 6),
+        TreeNode::GreaterThan(0, 100.0, 1, 2),
+        TreeNode::EqualTo(1, 50.0, 3, 4),
+        TreeNode::EqualTo(1, 200.0, 5, 6),
         TreeNode::Leaf(0),
         TreeNode::Leaf(1),
         TreeNode::Leaf(2),
@@ -143,9 +153,9 @@ int main() {
 
     DecisionTreeHelibBoolean server1(context, tree1);
 
-    // Because the data is scaled to exactly 1.0 and 0.0, the HE Tree and Hard Tree will perfectly agree!
-    run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
-    run_test("Left Branch, Left Sub-branch", {0.0, 0.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Right Branch, Right Sub-branch", {150.0, 200.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Left Branch, Left Sub-branch", {80.0, 50.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Right Branch, Left Sub-branch (Not Equal)", {150.0, 120.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
 
 
     // ==========================================
@@ -158,9 +168,9 @@ int main() {
     vector<TreeNode> tree2(31);
     for (int i = 0; i < 15; ++i) {
         if (i % 2 == 0) {
-            tree2[i] = TreeNode::GreaterThan(i % 2, 0.0, 2*i + 1, 2*i + 2);
+            tree2[i] = TreeNode::GreaterThan(i % 2, 10.0 * (i+1), 2*i + 1, 2*i + 2);
         } else {
-            tree2[i] = TreeNode::EqualTo(i % 2, 0.0, 2*i + 1, 2*i + 2);
+            tree2[i] = TreeNode::EqualTo(i % 2, 20.0 * (i+1), 2*i + 1, 2*i + 2);
         }
     }
     for (int i = 15; i < 31; ++i) {
@@ -174,8 +184,8 @@ int main() {
 
     DecisionTreeHelibBoolean server2(context, tree2);
 
-    run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
-    run_test("Depth 4 - Path 2", {0.0, 1.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
+    run_test("Depth 4 - Path 1", {250.0, 250.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
+    run_test("Depth 4 - Path 2", {5.0, 150.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
     run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
 
     return 0;

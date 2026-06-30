@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.14)
-project(LinearRegressionServer CXX)
+project(LinearRegressionServer C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Automatically download and build Microsoft SEAL
 include(FetchContent)
@@ -79,3 +80,27 @@ target_link_libraries(test_dt_helib PRIVATE decision_tree_helib)
 
 add_executable(test_dt_helib_boolean src/test_dt_helib_boolean.cpp)
 target_link_libraries(test_dt_helib_boolean PRIVATE decision_tree_helib_boolean)
+
+find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
+find_package(pybind11 CONFIG QUIET)
+if(NOT pybind11_FOUND)
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" -m pybind11 --cmakedir
+        OUTPUT_VARIABLE PYBIND11_CMAKE_DIR
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE PYBIND11_CMAKE_DIR_RESULT
+    )
+    if(PYBIND11_CMAKE_DIR_RESULT EQUAL 0)
+        list(APPEND CMAKE_PREFIX_PATH "${PYBIND11_CMAKE_DIR}")
+    endif()
+    find_package(pybind11 CONFIG REQUIRED)
+endif()
+
+pybind11_add_module(_cpp_real src/bindings.cpp)
+target_link_libraries(_cpp_real PRIVATE 
+    linear_regression_seal 
+    linear_regression_helib 
+    decision_tree_seal 
+    decision_tree_helib 
+    decision_tree_helib_boolean)
+
