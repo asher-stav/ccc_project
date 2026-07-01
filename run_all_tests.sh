@@ -25,7 +25,7 @@ bash scripts/install_seal.sh
 
 echo ""
 echo "=================================================="
-echo "4. Building ccc_project..."
+echo "4. Building ccc_project (Legacy cpp)..."
 echo "=================================================="
 rm -rf build
 mkdir build
@@ -36,15 +36,39 @@ make -j$(nproc)
 
 echo ""
 echo "=================================================="
-echo "5. Running SEAL tests..."
+echo "5. Building cpp-real..."
 echo "=================================================="
-PYTHONPATH="$(pwd)/python" pytest ../tests/test_seal_he.py
+cd ../cpp-real
+rm -rf build
+mkdir build
+cd build
+cmake ..
+make -j$(nproc)
 
 echo ""
 echo "=================================================="
-echo "6. Running HElib tests..."
+echo "6. Running all Python tests in tests/ folder..."
 echo "=================================================="
-PYTHONPATH="$(pwd)/python" pytest ../tests/test_helib_he.py
+cd ../../
+# Add both build directories to PYTHONPATH so both _ccc_he and _cpp_real can be imported
+export PYTHONPATH="$(pwd)/build/python:$(pwd)/cpp-real/build"
+pytest tests/
+
+echo ""
+echo "=================================================="
+echo "7. Running all C++ compiled tests in cpp-real..."
+echo "=================================================="
+cd cpp-real/build
+echo "Running test_lr_seal..."
+./test_lr_seal
+echo "Running test_dt_seal..."
+./test_dt_seal
+echo "Running test_lr_helib..."
+./test_lr_helib
+echo "Running test_dt_helib..."
+./test_dt_helib
+echo "Running test_dt_helib_boolean..."
+./test_dt_helib_boolean
 
 echo ""
 echo "=================================================="

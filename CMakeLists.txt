@@ -41,6 +41,7 @@ pybind11_add_module(_ccc_he
     cpp/src/bindings.cpp
     cpp/src/tfhe/TFHEBackend.cpp
     cpp/src/tfhe/tfhe_bindings.cpp
+    cpp/src/inference.cpp
 )
 
 target_include_directories(_ccc_he PRIVATE cpp/include ${TFHE_INCLUDE_DIR})
