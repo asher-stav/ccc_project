@@ -1,145 +1,110 @@
 # CCC Homomorphic Encryption Project
 
-This repository contains the Microsoft SEAL integration for the project proposal:
-homomorphic operations for privacy-preserving data analysis, with polynomial
-approximations for operations that are not native to HE.
+This repository provides an environment for evaluating and benchmarking Privacy-Preserving Machine Learning (PPML) models over Homomorphic Encryption (HE). 
 
-The current implementation focuses on Microsoft SEAL with CKKS. HElib can be
-added later by implementing the same `HEBackend` interface.
+The project supports inference for **Logistic Regression** and **Decision Trees** across multiple state-of-the-art HE libraries, including:
+- **Microsoft SEAL** (CKKS Scheme)
+- **HElib** (CKKS and BGV Schemes)
+- **TFHE** (Fully Homomorphic Encryption over the Torus)
 
-## Implemented Layers
+## Explicit Client-Server Architecture
 
-- `SealBackend`: Microsoft SEAL CKKS backend.
-- `HEBackend`: backend-neutral encrypted vector interface.
-- `HEApproxOps`: reusable polynomial approximations over encrypted values.
-- `ccc_he.SealHE`: Python API using pybind11.
+A core feature of this project is its strict adherence to a real-world **Client-Server model**. To accurately benchmark inference timings, the PyBind11 Python wrappers (`_cpp_real`) explicitly separate the cryptographic operations from the inference computation.
 
-## Supported Operations
+1. **Client** locally encrypts the plaintext features into library-specific ciphertexts.
+2. **Server** evaluates the encrypted machine learning model on the ciphertexts without ever decrypting them.
+3. **Client** receives the encrypted inference result and decrypts it locally.
 
-- Encrypt/decrypt vectors of doubles.
-- Addition, subtraction, multiplication.
-- Plaintext addition/subtraction/multiplication.
-- CKKS slot rotation and slot summation.
-- Polynomial evaluation.
-- Approximate reciprocal/division.
-- Approximate logarithm.
-- Approximate sigmoid/comparison.
-- Approximate entropy.
-- Approximate information gain.
+By separating these steps, our benchmarking scripts can isolate and measure pure server inference time without the overhead of encryption and decryption.
 
-## Important Approximation Notes
+## Supported Models & Wrappers
 
-The advanced operations are polynomial approximations. They are not exact:
+The C++ backend provides several PyBind11 wrappers that encapsulate the Client-Server context:
 
-- `divide(a, b)` computes `a * reciprocal_approx(b)`.
-- `compare_greater(a, b)` returns a soft value near 0 or 1, not a Boolean.
-- `log(x)` uses a low-degree approximation around `x = 1`.
-- `entropy(...)` uses the approximate logarithm.
+### Logistic Regression
+- `LRSealWrapper`: Logistic Regression using SEAL (CKKS).
+- `LRHelibWrapper`: Logistic Regression using HElib (CKKS).
 
-Inputs should be normalized into the documented ranges before use. For example,
-probabilities should stay away from zero before calling `log` or `entropy`.
+### Decision Trees
+- `DTSealWrapper`: Decision Tree using SEAL (CKKS).
+- `DTHelibWrapper`: Decision Tree using HElib (CKKS).
+- `DTHelibBooleanWrapper`: Decision Tree using HElib (BGV - Boolean logic).
+- `DTTFHEWrapper`: Decision Tree using TFHE (Boolean logic).
 
 ## Dependencies
 
-Install:
+- **CMake** 3.18+
+- **C++17** compiler
+- **Microsoft SEAL**
+- **HElib**
+- **TFHE** (Backend)
+- **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn`, `torch`
+- **pytest** (for testing)
 
-- CMake 3.18+
-- C++17 compiler
-- Microsoft SEAL
-- pybind11
-- Python development headers
-- pytest, for tests
+## Build Instructions
 
-## Quick Install And Test
+To build the C++ core and the Python PyBind11 module:
 
 ```bash
-cd /home/almogzh/ccc_project
-
-python3 -m pip install --user pybind11 pytest
-
-cd /tmp
-
-git clone https://github.com/microsoft/SEAL.git
-
-cd SEAL
-
+cd ccc_project
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-
 cmake --build build -j
-
-sudo cmake --install build
-
-cd /home/almogzh/ccc_project
-
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-
-cmake --build build -j
-
-PYTHONPATH=build/python python3 -c "from ccc_he import SealHE; print(SealHE().slot_count)"
-
-PYTHONPATH=build/python python3 -m pytest -q
 ```
 
-On Ubuntu-like systems, pybind11 can often be installed with:
+The compiled Python module `_cpp_real.so` will be available in the `cpp/build/` directory (which the python scripts automatically append to their path).
+
+## Benchmarking
+
+The project includes an extensive benchmarking suite to evaluate the initialization, encryption, inference, and decryption times of the different HE libraries.
+
+To run the benchmark suite with randomly generated dummy data:
+```bash
+python3 python/benchmark.py
+```
+
+To run the benchmark with custom datasets (where the last column is the target class):
+```bash
+python3 python/benchmark.py --lr-data path/to/lr_data.csv --dt-data path/to/dt_data.csv
+```
+
+Results are printed to the console, logged to `benchmark_logs.txt`, and exported to `benchmark_results.xlsx`.
+
+## Running Tests
+
+You can run the full suite of C++ and Python tests using the provided bash script:
 
 ```bash
-python3 -m pip install pybind11 pytest
+./run_all_tests.sh
 ```
 
-Microsoft SEAL can be installed from source:
-
+Alternatively, to run just the Python bindings tests:
 ```bash
-git clone https://github.com/microsoft/SEAL.git
-cmake -S SEAL -B SEAL/build -DCMAKE_BUILD_TYPE=Release
-cmake --build SEAL/build
-sudo cmake --install SEAL/build
+python3 -m pytest python/test_python-cpp_calling.py -v
 ```
 
-If SEAL is installed in a non-standard prefix, pass it to CMake:
+## Example Usage
 
-```bash
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/seal/install
-```
-
-## Build
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
-
-The extension module is emitted under:
-
-```text
-build/python/ccc_he/
-```
-
-Use it with:
-
-```bash
-PYTHONPATH=build/python python3 -c "from ccc_he import SealHE; print(SealHE().slot_count)"
-```
-
-## Run Tests
-
-```bash
-PYTHONPATH=build/python pytest -q
-```
-
-## Example
+Here is a simple example demonstrating the explicit Client-Server separation when running Logistic Regression using Microsoft SEAL.
 
 ```python
-from ccc_he import SealHE
+import _cpp_real
 
-he = SealHE()
+# Initialize wrapper (simulates Client & Server context)
+wrapper = _cpp_real.LRSealWrapper()
 
-x = he.encrypt([0.2, 0.4, 0.6])
-y = he.encrypt([0.1, 0.2, 0.3])
+features = [1.5, 2.5, 3.5, 4.5]
+weights = [0.1, 0.2, 0.3, 0.4]
+bias = 1.0
 
-z = he.add(x, y)
-print(he.decrypt(z))
+# 1. Client Encrypts Data
+enc_features = wrapper.encrypt(features)
 
-p0 = he.encrypt([0.5])
-p1 = he.encrypt([0.5])
-print(he.decrypt(he.entropy([p0, p1])))
+# 2. Server Evaluates Encrypted Data
+enc_result = wrapper.predict(enc_features, weights, bias)
+
+# 3. Client Decrypts Results
+result = wrapper.decrypt(enc_result)
+
+print("Expected Inference Result: 4.5")
+print("Decrypted Inference Result:", result[0])
 ```
