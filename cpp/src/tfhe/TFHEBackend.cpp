@@ -1,4 +1,8 @@
 #include "tfhe/TFHEBackend.hpp"
+#include <nlohmann/json.hpp>
+#include <stdexcept>
+
+using json = nlohmann::json;
 
 namespace ccc::tfhe {
 
@@ -157,6 +161,33 @@ std::shared_ptr<FHETreeNode> build_mock_tree() {
     return root;
 }
 
+std::shared_ptr<FHETreeNode> TFHEBackend::parse_json_node(const nlohmann::json& j) {
+    auto node = std::make_shared<FHETreeNode>();
+    node->is_leaf = j.at("is_leaf").get<bool>();
+
+    if (node->is_leaf) {
+        node->leaf_value = j.at("leaf_value").get<int32_t>();
+        node->left = nullptr;
+        node->right = nullptr;
+    } else {
+        node->feature_idx = j.at("feature_idx").get<int>();
+        node->threshold = j.at("threshold").get<int32_t>();
+        node->left = parse_json_node(j.at("left"));
+        node->right = parse_json_node(j.at("right"));
+    }
+    return node;
+}
+
+// 1. Save the tree structure dynamically into memory
+void TFHEBackend::load_tree(const std::string& json_str) {
+    try {
+        auto parsed_json = json::parse(json_str);
+        current_tree_root_ = parse_json_node(parsed_json);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("Failed to parse tree layout JSON: ") + e.what());
+    }
+}
+
 /**
  * 2. CORE INFERENCE ENGINE: Recursively evaluates the tree over encrypted inputs.
  * @param node The current position in the tree node topology
@@ -196,11 +227,12 @@ EncBitsPtr TFHEBackend::evaluate_tree_recursive(
  * Public Entry point function exposed via Pybind11 module bindings
  */
 EncBitsPtr TFHEBackend::inference_tree(const std::vector<EncBitsPtr>& encrypted_features, int bit_size) {
-    // Build the topology structure
-    auto tree_root = build_mock_tree();
+    if(!current_tree_root_) {
+        throw std::runtime_error("Decision tree not loaded. Call load_tree() first.");
+    }
     
     // Execute tree evaluation starting from the root node
-    return evaluate_tree_recursive(tree_root, encrypted_features, bit_size);
+    return evaluate_tree_recursive(current_tree_root_, encrypted_features, bit_size);
 }
 
 } // namespace ccc::tfhe
