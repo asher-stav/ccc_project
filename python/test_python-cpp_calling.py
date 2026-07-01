@@ -20,7 +20,9 @@ def test_lr_seal():
     bias = 1.0
     expected = 4.5
     
-    result = server.predict(features, weights, bias)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, weights, bias)
+    result = server.decrypt(enc_result)
     assert len(result) > 0
     assert abs(result[0] - expected) < 0.001
 
@@ -31,7 +33,9 @@ def test_lr_helib():
     bias = 1.0
     expected = 4.5
     
-    result = server.predict(features, weights, bias)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, weights, bias)
+    result = server.decrypt(enc_result)
     assert len(result) > 0
     assert abs(result[0] - expected) < 0.001
 
@@ -69,7 +73,9 @@ def test_dt_seal():
     
     # Test path going to Leaf 3 (Right, Right -> 1.0, 1.0)
     features = [1.0, 1.0]
-    result = server.predict(features, leaf_classes)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, leaf_classes)
+    result = server.decrypt(enc_result, len(leaf_classes[0]))
     
     assert len(result) == 4
     # The highest probability should be at index 3
@@ -89,7 +95,9 @@ def test_dt_helib():
     
     # Test path going to Leaf 1 (Left, True -> -1.0, -1.0)
     features = [-1.0, -1.0]
-    result = server.predict(features, leaf_classes)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, leaf_classes)
+    result = server.decrypt(enc_result, len(leaf_classes[0]))
     
     assert len(result) == 4
     predicted_class = result.index(max(result))
@@ -120,7 +128,9 @@ def test_dt_helib_boolean():
     
     # Test path going to Leaf 3 (Right, Right -> 150.0, 200.0)
     features = [150.0, 200.0]
-    result = server.predict(features, leaf_classes)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, leaf_classes)
+    result = server.decrypt(enc_result, len(leaf_classes[0]))
     
     assert len(result) == 4
     predicted_class = result.index(max(result))
@@ -139,7 +149,9 @@ def test_dt_tfhe():
     
     # Test path going to Leaf 3 (Right, Right -> 150.0, 200.0)
     features = [150.0, 200.0]
-    result = server.predict(features, leaf_classes)
+    enc_features = server.encrypt(features)
+    enc_result = server.predict(enc_features, leaf_classes)
+    result = server.decrypt(enc_result, len(leaf_classes[0]))
     
     assert len(result) == 4
     predicted_class = result.index(max(result))

@@ -22,6 +22,16 @@ namespace py = pybind11;
 
 namespace ccc {
 
+struct OpaqueCiphertextSeal { seal::Ciphertext ct; };
+struct OpaqueCiphertextArraySeal { std::vector<seal::Ciphertext> cts; };
+
+struct OpaqueCtxtHelib { helib::Ctxt ct; };
+struct OpaqueCtxtArrayHelib { std::vector<helib::Ctxt> cts; };
+struct OpaqueCtxt2DArrayHelib { std::vector<std::vector<helib::Ctxt>> cts; };
+
+struct OpaqueEncBitsTFHE { tfhe::EncBitsPtr ct; };
+struct OpaqueEncBitsArrayTFHE { std::vector<tfhe::EncBitsPtr> cts; };
+
 class LRSealWrapper {
 public:
     LRSealWrapper() {
@@ -43,17 +53,24 @@ public:
         _server = std::make_unique<LinearRegressionSeal>(parms, _galois_keys);
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<double>& weights, double bias) {
+    OpaqueCiphertextSeal encrypt(const std::vector<double>& features) {
         seal::Plaintext plain_features;
         _encoder->encode(features, _scale, plain_features);
         
-        seal::Ciphertext encrypted_features;
-        _encryptor->encrypt(plain_features, encrypted_features);
-        
-        seal::Ciphertext encrypted_result = _server->predict(encrypted_features, weights, bias);
-        
+        OpaqueCiphertextSeal encrypted_features;
+        _encryptor->encrypt(plain_features, encrypted_features.ct);
+        return encrypted_features;
+    }
+
+    OpaqueCiphertextSeal predict(const OpaqueCiphertextSeal& encrypted_features, const std::vector<double>& weights, double bias) {
+        OpaqueCiphertextSeal encrypted_result;
+        encrypted_result.ct = _server->predict(encrypted_features.ct, weights, bias);
+        return encrypted_result;
+    }
+    
+    std::vector<double> decrypt(const OpaqueCiphertextSeal& encrypted_result) {
         seal::Plaintext plain_result;
-        _decryptor->decrypt(encrypted_result, plain_result);
+        _decryptor->decrypt(encrypted_result.ct, plain_result);
         
         std::vector<double> result;
         _encoder->decode(plain_result, result);
@@ -96,19 +113,28 @@ public:
         _server = std::make_unique<LinearRegressionHelib>(*_context);
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<double>& weights, double bias) {
+    OpaqueCtxtHelib encrypt(const std::vector<double>& features) {
         std::vector<std::complex<double>> vec(_context->getEA().size(), 0.0);
         for (size_t j = 0; j < features.size(); ++j) {
             vec[j] = features[j];
         }
         helib::Ptxt<helib::CKKS> ptxt_features(*_context, vec);
-        helib::Ctxt encrypted_features(*_public_key);
-        _public_key->Encrypt(encrypted_features, ptxt_features);
-        
-        helib::Ctxt encrypted_result = _server->predict(encrypted_features, weights, bias);
-        
+        OpaqueCtxtHelib encrypted_features{*_public_key}; // wait, helib Ctxt requires public key to construct
+        // better to use copy constructor or empty construct
+        // Actually, Ctxt requires PubKey ref. So:
+        helib::Ctxt ct(*_public_key);
+        _public_key->Encrypt(ct, ptxt_features);
+        return OpaqueCtxtHelib{ct};
+    }
+
+    OpaqueCtxtHelib predict(const OpaqueCtxtHelib& encrypted_features, const std::vector<double>& weights, double bias) {
+        helib::Ctxt res = _server->predict(encrypted_features.ct, weights, bias);
+        return OpaqueCtxtHelib{res};
+    }
+    
+    std::vector<double> decrypt(const OpaqueCtxtHelib& encrypted_result) {
         helib::Ptxt<helib::CKKS> ptxt_result(*_context);
-        _secret_key->Decrypt(ptxt_result, encrypted_result);
+        _secret_key->Decrypt(ptxt_result, encrypted_result.ct);
         
         std::vector<double> result;
         result.push_back(std::real(ptxt_result[0]));
@@ -143,25 +169,31 @@ public:
         _server = std::make_unique<DecisionTreeSeal>(parms, _galois_keys, _relin_keys, tree_nodes);
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<std::vector<double>>& leaf_classes) {
-        std::vector<seal::Ciphertext> encrypted_features;
+    OpaqueCiphertextArraySeal encrypt(const std::vector<double>& features) {
+        OpaqueCiphertextArraySeal encrypted_features;
         for (double val : features) {
             seal::Plaintext plain_feature;
             _encoder->encode(val, _scale, plain_feature);
             seal::Ciphertext encrypted_feature;
             _encryptor->encrypt(plain_feature, encrypted_feature);
-            encrypted_features.push_back(encrypted_feature);
+            encrypted_features.cts.push_back(encrypted_feature);
         }
-        
-        seal::Ciphertext encrypted_result = _server->predict(encrypted_features, leaf_classes);
-        
+        return encrypted_features;
+    }
+
+    OpaqueCiphertextSeal predict(const OpaqueCiphertextArraySeal& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+        OpaqueCiphertextSeal encrypted_result;
+        encrypted_result.ct = _server->predict(encrypted_features.cts, leaf_classes);
+        return encrypted_result;
+    }
+    
+    std::vector<double> decrypt(const OpaqueCiphertextSeal& encrypted_result, size_t num_classes) {
         seal::Plaintext plain_result;
-        _decryptor->decrypt(encrypted_result, plain_result);
+        _decryptor->decrypt(encrypted_result.ct, plain_result);
         
         std::vector<double> decoded_result;
         _encoder->decode(plain_result, decoded_result);
 
-        size_t num_classes = leaf_classes[0].size();
         std::vector<double> predicted_probs(decoded_result.begin(), decoded_result.begin() + num_classes);
         return predicted_probs;
     }
@@ -203,22 +235,27 @@ public:
         _server = std::make_unique<DecisionTreeHelib>(*_context, tree_nodes);
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<std::vector<double>>& leaf_classes) {
-        std::vector<helib::Ctxt> encrypted_features;
+    OpaqueCtxtArrayHelib encrypt(const std::vector<double>& features) {
+        OpaqueCtxtArrayHelib encrypted_features;
         for (double val : features) {
             std::vector<std::complex<double>> vec(_context->getEA().size(), val);
             helib::Ptxt<helib::CKKS> pt(*_context, vec);
             helib::Ctxt ct(*_public_key);
             _public_key->Encrypt(ct, pt);
-            encrypted_features.push_back(ct);
+            encrypted_features.cts.push_back(ct);
         }
-        
-        helib::Ctxt encrypted_result = _server->predict(encrypted_features, leaf_classes);
-        
+        return encrypted_features;
+    }
+
+    OpaqueCtxtHelib predict(const OpaqueCtxtArrayHelib& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+        helib::Ctxt res = _server->predict(encrypted_features.cts, leaf_classes);
+        return OpaqueCtxtHelib{res};
+    }
+    
+    std::vector<double> decrypt(const OpaqueCtxtHelib& encrypted_result, size_t num_classes) {
         helib::Ptxt<helib::CKKS> ptxt_result(*_context);
-        _secret_key->Decrypt(ptxt_result, encrypted_result);
+        _secret_key->Decrypt(ptxt_result, encrypted_result.ct);
         
-        size_t num_classes = leaf_classes[0].size();
         std::vector<double> result;
         for (size_t i = 0; i < num_classes; ++i) {
             result.push_back(std::real(ptxt_result[i]));
@@ -259,8 +296,8 @@ public:
         _server = std::make_unique<DecisionTreeHelibBoolean>(*_context, tree_nodes);
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<std::vector<double>>& leaf_classes) {
-        std::vector<std::vector<helib::Ctxt>> encrypted_features_bits;
+    OpaqueCtxt2DArrayHelib encrypt(const std::vector<double>& features) {
+        OpaqueCtxt2DArrayHelib encrypted_features_bits;
         int num_bits = 8;
         
         for (double val : features) {
@@ -274,15 +311,20 @@ public:
                 _public_key->Encrypt(ct, pt);
                 feature_bits.push_back(ct);
             }
-            encrypted_features_bits.push_back(feature_bits);
+            encrypted_features_bits.cts.push_back(feature_bits);
         }
-        
-        helib::Ctxt encrypted_result = _server->predict(encrypted_features_bits, leaf_classes);
-        
+        return encrypted_features_bits;
+    }
+
+    OpaqueCtxtHelib predict(const OpaqueCtxt2DArrayHelib& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+        helib::Ctxt res = _server->predict(encrypted_features.cts, leaf_classes);
+        return OpaqueCtxtHelib{res};
+    }
+    
+    std::vector<double> decrypt(const OpaqueCtxtHelib& encrypted_result, size_t num_classes) {
         helib::Ptxt<helib::BGV> ptxt_result(*_context);
-        _secret_key->Decrypt(ptxt_result, encrypted_result);
+        _secret_key->Decrypt(ptxt_result, encrypted_result.ct);
         
-        size_t num_classes = leaf_classes[0].size();
         std::vector<double> result;
         for (size_t i = 0; i < num_classes; ++i) {
             long val = static_cast<long>(ptxt_result[i]);
@@ -300,24 +342,29 @@ private:
 class DTTFHEWrapper {
 public:
     DTTFHEWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 8) {
-        _backend = std::make_shared<tfhe::TFHEBackend>(110); // 110 bit security
+        _backend = std::make_shared<tfhe::TFHEBackend>(110);
         _server = std::make_unique<DecisionTreeTFHE>(_backend, tree_nodes, bit_size);
         _bit_size = bit_size;
     }
 
-    std::vector<double> predict(const std::vector<double>& features, const std::vector<std::vector<double>>& leaf_classes) {
-        std::vector<tfhe::EncBitsPtr> encrypted_features;
+    OpaqueEncBitsArrayTFHE encrypt(const std::vector<double>& features) {
+        OpaqueEncBitsArrayTFHE encrypted_features;
         
         for (double val : features) {
             long int_val = static_cast<long>(val);
-            encrypted_features.push_back(_backend->encrypt_integer(int_val, _bit_size));
+            encrypted_features.cts.push_back(_backend->encrypt_integer(int_val, _bit_size));
         }
+        return encrypted_features;
+    }
+
+    OpaqueEncBitsTFHE predict(const OpaqueEncBitsArrayTFHE& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+        tfhe::EncBitsPtr res = _server->predict(encrypted_features.cts, leaf_classes);
+        return OpaqueEncBitsTFHE{res};
+    }
+    
+    std::vector<double> decrypt(const OpaqueEncBitsTFHE& encrypted_result, size_t num_classes) {
+        int32_t class_id = _backend->decrypt_integer(encrypted_result.ct);
         
-        tfhe::EncBitsPtr encrypted_result = _server->predict(encrypted_features, leaf_classes);
-        
-        int32_t class_id = _backend->decrypt_integer(encrypted_result);
-        
-        size_t num_classes = leaf_classes[0].size();
         std::vector<double> result(num_classes, 0.0);
         if (class_id >= 0 && class_id < static_cast<int>(num_classes)) {
             result[class_id] = 1.0;
@@ -351,28 +398,52 @@ PYBIND11_MODULE(_cpp_real, m) {
         .def_static("Leaf", &ccc::TreeNode::Leaf)
         .def_static("GreaterThan", &ccc::TreeNode::GreaterThan)
         .def_static("EqualTo", &ccc::TreeNode::EqualTo);
+        
+    // Opaque wrappers
+    py::class_<ccc::OpaqueCiphertextSeal>(m, "OpaqueCiphertextSeal").def(py::init<>());
+    py::class_<ccc::OpaqueCiphertextArraySeal>(m, "OpaqueCiphertextArraySeal").def(py::init<>());
+    
+    py::class_<ccc::OpaqueCtxtHelib>(m, "OpaqueCtxtHelib");
+    py::class_<ccc::OpaqueCtxtArrayHelib>(m, "OpaqueCtxtArrayHelib").def(py::init<>());
+    py::class_<ccc::OpaqueCtxt2DArrayHelib>(m, "OpaqueCtxt2DArrayHelib").def(py::init<>());
+    
+    py::class_<ccc::OpaqueEncBitsTFHE>(m, "OpaqueEncBitsTFHE");
+    py::class_<ccc::OpaqueEncBitsArrayTFHE>(m, "OpaqueEncBitsArrayTFHE").def(py::init<>());
 
+    // Model Wrappers
     py::class_<ccc::LRSealWrapper>(m, "LRSealWrapper")
         .def(py::init<>())
-        .def("predict", &ccc::LRSealWrapper::predict);
+        .def("encrypt", &ccc::LRSealWrapper::encrypt)
+        .def("predict", &ccc::LRSealWrapper::predict)
+        .def("decrypt", &ccc::LRSealWrapper::decrypt);
 
     py::class_<ccc::LRHelibWrapper>(m, "LRHelibWrapper")
         .def(py::init<>())
-        .def("predict", &ccc::LRHelibWrapper::predict);
+        .def("encrypt", &ccc::LRHelibWrapper::encrypt)
+        .def("predict", &ccc::LRHelibWrapper::predict)
+        .def("decrypt", &ccc::LRHelibWrapper::decrypt);
 
     py::class_<ccc::DTSealWrapper>(m, "DTSealWrapper")
         .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("predict", &ccc::DTSealWrapper::predict);
+        .def("encrypt", &ccc::DTSealWrapper::encrypt)
+        .def("predict", &ccc::DTSealWrapper::predict)
+        .def("decrypt", &ccc::DTSealWrapper::decrypt);
 
     py::class_<ccc::DTHelibWrapper>(m, "DTHelibWrapper")
         .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("predict", &ccc::DTHelibWrapper::predict);
+        .def("encrypt", &ccc::DTHelibWrapper::encrypt)
+        .def("predict", &ccc::DTHelibWrapper::predict)
+        .def("decrypt", &ccc::DTHelibWrapper::decrypt);
         
     py::class_<ccc::DTHelibBooleanWrapper>(m, "DTHelibBooleanWrapper")
         .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("predict", &ccc::DTHelibBooleanWrapper::predict);
+        .def("encrypt", &ccc::DTHelibBooleanWrapper::encrypt)
+        .def("predict", &ccc::DTHelibBooleanWrapper::predict)
+        .def("decrypt", &ccc::DTHelibBooleanWrapper::decrypt);
 
     py::class_<ccc::DTTFHEWrapper>(m, "DTTFHEWrapper")
         .def(py::init<const std::vector<ccc::TreeNode>&, int>(), py::arg("tree_nodes"), py::arg("bit_size") = 8)
-        .def("predict", &ccc::DTTFHEWrapper::predict);
+        .def("encrypt", &ccc::DTTFHEWrapper::encrypt)
+        .def("predict", &ccc::DTTFHEWrapper::predict)
+        .def("decrypt", &ccc::DTTFHEWrapper::decrypt);
 }

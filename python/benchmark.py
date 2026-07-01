@@ -92,41 +92,24 @@ def train_and_extract_dt(max_depth=2, X_train=None, y_train=None):
     tree_ = clf.tree_
     nodes = []
     
-    # We will map the sklearn tree to the ccc.TreeNode format
-    # scikit-learn tree structure:
-    # children_left[i] gives left child of node i
-    # children_right[i] gives right child of node i
-    # feature[i] gives feature index
-    # threshold[i] gives threshold
-    
-    # We map sklearn nodes (<= threshold) to our Tree structure.
-    # Our C++ tree supports EqualTo and GreaterThan. We will use GreaterThan.
-    # If feature > threshold goes right in our implementation (need to check standard logic).
-    # Let's just build a structurally valid dummy tree for benchmarking purposes.
-    
     for i in range(tree_.node_count):
         if tree_.children_left[i] != tree_.children_right[i]: # Not a leaf
-            # Dummy logic to map to our GreaterThan
             feat = int(tree_.feature[i])
             thresh = float(tree_.threshold[i])
             left = int(tree_.children_left[i])
             right = int(tree_.children_right[i])
-            # By default ccc uses GreaterThan(feature, target, left, right)
             nodes.append(_cpp_real.TreeNode.GreaterThan(feat, thresh, left, right))
         else: # Leaf
-            # Determine class by max probability
             leaf_val = tree_.value[i][0]
             leaf_class = int(np.argmax(leaf_val))
             nodes.append(_cpp_real.TreeNode.Leaf(leaf_class))
             
-    # For DTHelibBooleanWrapper, the leaf output is mapped differently,
-    # but for benchmark, the inference time is independent of the exact logical path.
     return nodes
 
 # ---------------------------------------------------------
 # Benchmarking Engine
 # ---------------------------------------------------------
-def benchmark_model(name, init_func, predict_func, test_queries, kwargs_predict):
+def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, test_queries, kwargs_predict, kwargs_decrypt):
     logging.info(f"--- Benchmarking {name} ---")
     
     # Measure Initialization time
@@ -137,27 +120,38 @@ def benchmark_model(name, init_func, predict_func, test_queries, kwargs_predict)
     logging.info(f"{name} Initialization Time: {init_time:.4f} seconds")
     
     # Measure Inference per query
+    encryption_times = []
     inference_times = []
+    decryption_times = []
+    
     for q in test_queries:
+        start_enc = time.perf_counter()
+        enc_q = encrypt_func(server, q)
+        end_enc = time.perf_counter()
+        encryption_times.append(end_enc - start_enc)
+        
         start_inf = time.perf_counter()
-        predict_func(server, q, **kwargs_predict)
+        enc_res = predict_func(server, enc_q, **kwargs_predict)
         end_inf = time.perf_counter()
         inference_times.append(end_inf - start_inf)
         
-    avg_time = np.mean(inference_times)
-    var_time = np.var(inference_times)
-    min_time = np.min(inference_times)
-    max_time = np.max(inference_times)
+        start_dec = time.perf_counter()
+        res = decrypt_func(server, enc_res, **kwargs_decrypt)
+        end_dec = time.perf_counter()
+        decryption_times.append(end_dec - start_dec)
+        
+    avg_enc_time = np.mean(encryption_times)
+    avg_inf_time = np.mean(inference_times)
+    avg_dec_time = np.mean(decryption_times)
     
-    logging.info(f"{name} Inference Time per query: {avg_time:.4f}s (Min: {min_time:.4f}s, Max: {max_time:.4f}s, Var: {var_time:.6f})")
+    logging.info(f"{name} Encrypt Time: {avg_enc_time:.4f}s, Inference Time: {avg_inf_time:.4f}s, Decrypt Time: {avg_dec_time:.4f}s")
     
     return {
         "Model": name,
         "Init_Time_sec": init_time,
-        "Avg_Inference_Time_sec": avg_time,
-        "Min_Inference_Time_sec": min_time,
-        "Max_Inference_Time_sec": max_time,
-        "Variance_sec": var_time
+        "Avg_Encryption_Time_sec": avg_enc_time,
+        "Avg_Inference_Time_sec": avg_inf_time,
+        "Avg_Decryption_Time_sec": avg_dec_time
     }
 
 def main():
@@ -173,7 +167,6 @@ def main():
         df_lr = pd.read_csv(args.lr_data)
         X_lr = df_lr.iloc[:, :-1].values
         y_lr = df_lr.iloc[:, -1].values
-        # Use first 5 rows as queries
         lr_queries = X_lr[:5].tolist()
         input_dim = X_lr.shape[1]
     else:
@@ -211,9 +204,12 @@ def main():
     res = benchmark_model(
         "LRSealWrapper",
         init_func=lambda: _cpp_real.LRSealWrapper(),
-        predict_func=lambda server, q: server.predict(q, lr_weights, lr_bias),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=lr_queries,
-        kwargs_predict={}
+        kwargs_predict={'weights': lr_weights, 'bias': lr_bias},
+        kwargs_decrypt={}
     )
     results.append(res)
     
@@ -221,9 +217,12 @@ def main():
     res = benchmark_model(
         "LRHelibWrapper",
         init_func=lambda: _cpp_real.LRHelibWrapper(),
-        predict_func=lambda server, q: server.predict(q, lr_weights, lr_bias),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=lr_queries,
-        kwargs_predict={}
+        kwargs_predict={'weights': lr_weights, 'bias': lr_bias},
+        kwargs_decrypt={}
     )
     results.append(res)
     
@@ -231,9 +230,12 @@ def main():
     res = benchmark_model(
         "DTSealWrapper",
         init_func=lambda: _cpp_real.DTSealWrapper(dt_nodes),
-        predict_func=lambda server, q: server.predict(q, leaf_classes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=dt_queries,
-        kwargs_predict={}
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': len(leaf_classes[0])}
     )
     results.append(res)
     
@@ -241,9 +243,12 @@ def main():
     res = benchmark_model(
         "DTHelibWrapper",
         init_func=lambda: _cpp_real.DTHelibWrapper(dt_nodes),
-        predict_func=lambda server, q: server.predict(q, leaf_classes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=dt_queries,
-        kwargs_predict={}
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': len(leaf_classes[0])}
     )
     results.append(res)
     
@@ -251,9 +256,12 @@ def main():
     res = benchmark_model(
         "DTHelibBooleanWrapper",
         init_func=lambda: _cpp_real.DTHelibBooleanWrapper(dt_nodes),
-        predict_func=lambda server, q: server.predict(q, leaf_classes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=dt_bool_queries,
-        kwargs_predict={}
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': len(leaf_classes[0])}
     )
     results.append(res)
     
@@ -261,9 +269,12 @@ def main():
     res = benchmark_model(
         "DTTFHEWrapper",
         init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, 8),
-        predict_func=lambda server, q: server.predict(q, leaf_classes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
         test_queries=dt_bool_queries,
-        kwargs_predict={}
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': len(leaf_classes[0])}
     )
     results.append(res)
     
