@@ -19,6 +19,7 @@ public:
 };
 
 using EncBitsPtr = std::shared_ptr<TFHEEncryptedBits>;
+struct FHETreeNode; // Forward declaration for tree node structure
 
 class TFHEBackend {
 public:
@@ -33,11 +34,18 @@ public:
     // Gate Operations (Cloud execution)
     EncBitsPtr homomorphic_mux(const EncBitsPtr& condition_bit, const EncBitsPtr& true_val, const EncBitsPtr& false_val);
     EncBitsPtr compare_greater_or_equal(const EncBitsPtr& a, const EncBitsPtr& b);
+    EncBitsPtr inference_tree(const std::vector<EncBitsPtr>& encrypted_features, int bit_size);
 
 private:
     TFheGateBootstrappingParameterSet* params_;
     TFheGateBootstrappingSecretKeySet* secret_key_;
     const TFheGateBootstrappingCloudKeySet* cloud_key_;
+
+    EncBitsPtr evaluate_tree_recursive(
+        const std::shared_ptr<FHETreeNode>& node,
+        const std::vector<EncBitsPtr>& encrypted_features,
+        int bit_size
+    );
 };
 
 } // namespace ccc::tfhe

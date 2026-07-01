@@ -2,6 +2,15 @@
 
 namespace ccc::tfhe {
 
+struct FHETreeNode {
+    bool is_leaf;
+    int feature_idx;
+    int32_t threshold;
+    int32_t leaf_value;
+    std::shared_ptr<FHETreeNode> left;
+    std::shared_ptr<FHETreeNode> right;
+};
+
 TFHEEncryptedBits::TFHEEncryptedBits(int num_bits) : num_bits(num_bits) {
     // Note: Allocation requires the parameters, handled in the backend during encryption
     ciphertexts = nullptr;
@@ -101,6 +110,97 @@ EncBitsPtr TFHEBackend::compare_greater_or_equal(const EncBitsPtr& a, const EncB
     delete_gate_bootstrapping_ciphertext_array(1, temp2);
     
     return result;
+}
+
+/**
+ * 1. HELPER: Helper function to build a hardcoded tree structure for testing.
+ * Structure built:
+ * [Feature 0 >= 10]
+ * /        \
+ * [Feature 1 >= 5]     (Leaf: 0)
+ * /       \
+ * (Leaf: 1)  (Leaf: 2)
+ */
+std::shared_ptr<FHETreeNode> build_mock_tree() {
+    // Root node
+    auto root = std::make_shared<FHETreeNode>();
+    root->is_leaf = false;
+    root->feature_idx = 0;
+    root->threshold = 10;
+
+    // Left child of root
+    auto left_child = std::make_shared<FHETreeNode>();
+    left_child->is_leaf = false;
+    left_child->feature_idx = 1;
+    left_child->threshold = 5;
+
+    // Leaves for left child
+    auto leaf_1 = std::make_shared<FHETreeNode>();
+    leaf_1->is_leaf = true;
+    leaf_1->leaf_value = 1;
+    
+    auto leaf_2 = std::make_shared<FHETreeNode>();
+    leaf_2->is_leaf = true;
+    leaf_2->leaf_value = 2;
+
+    left_child->left = leaf_1;
+    left_child->right = leaf_2;
+
+    // Right child of root (Leaf)
+    auto right_leaf = std::make_shared<FHETreeNode>();
+    right_leaf->is_leaf = true;
+    right_leaf->leaf_value = 0;
+
+    root->left = left_child;
+    root->right = right_leaf;
+
+    return root;
+}
+
+/**
+ * 2. CORE INFERENCE ENGINE: Recursively evaluates the tree over encrypted inputs.
+ * @param node The current position in the tree node topology
+ * @param encrypted_features A vector of encrypted feature bits arrays passed from client
+ * @param bit_size The word bit width configuration (e.g., 8-bit)
+ */
+EncBitsPtr TFHEBackend::evaluate_tree_recursive(
+    const std::shared_ptr<FHETreeNode>& node,
+    const std::vector<EncBitsPtr>& encrypted_features,
+    int bit_size) 
+{
+    // Base Case: If we hit a leaf, encrypt its raw constant value on the fly
+    if (node->is_leaf) {
+        return encrypt_integer(node->leaf_value, bit_size);
+    }
+
+    // Step A: Encrypt the node's hardcoded threshold value
+    EncBitsPtr enc_threshold = encrypt_integer(node->threshold, bit_size);
+
+    // Step B: Pull out the user's corresponding encrypted feature
+    const EncBitsPtr& enc_feature = encrypted_features[node->feature_idx];
+
+    // Step C: Execute our homomorphic relational comparison (Is Feature >= Threshold?)
+    // This returns a single encrypted evaluation bit (1 for True, 0 for False)
+    EncBitsPtr condition_bit = compare_greater_or_equal(enc_feature, enc_threshold);
+
+    // Step D: Recursively compute both the Left branch and the Right branch down the graph
+    EncBitsPtr left_path_result = evaluate_tree_recursive(node->left, encrypted_features, bit_size);
+    EncBitsPtr right_path_result = evaluate_tree_recursive(node->right, encrypted_features, bit_size);
+
+    // Step E: Use a homomorphic MUX gate to select the matching path result blindly
+    // If condition_bit is 1 -> choices left_path_result, else choices right_path_result
+    return homomorphic_mux(condition_bit, left_path_result, right_path_result);
+}
+
+/**
+ * Public Entry point function exposed via Pybind11 module bindings
+ */
+EncBitsPtr TFHEBackend::inference_tree(const std::vector<EncBitsPtr>& encrypted_features, int bit_size) {
+    // Build the topology structure
+    auto tree_root = build_mock_tree();
+    
+    // Execute tree evaluation starting from the root node
+    return evaluate_tree_recursive(tree_root, encrypted_features, bit_size);
 }
 
 } // namespace ccc::tfhe

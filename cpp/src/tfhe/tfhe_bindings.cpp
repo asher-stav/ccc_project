@@ -27,6 +27,10 @@ public:
         return backend_->compare_greater_or_equal(a, b);
     }
 
+    EncBitsPtr inference_tree(const std::vector<EncBitsPtr>& encrypted_features, int bit_size) {
+        return backend_->inference_tree(encrypted_features, bit_size);
+    }
+
 private:
     std::shared_ptr<TFHEBackend> backend_;
 };
@@ -40,7 +44,8 @@ void init_tfhe_bindings(py::module_& m) {
         .def("encrypt", &ccc::tfhe::PyTFHEBackend::encrypt)
         .def("decrypt", &ccc::tfhe::PyTFHEBackend::decrypt)
         .def("mux", &ccc::tfhe::PyTFHEBackend::mux)
-        .def("compare_gte", &ccc::tfhe::PyTFHEBackend::compare_gte);
+        .def("compare_gte", &ccc::tfhe::PyTFHEBackend::compare_gte)
+        .def("inference_tree", &ccc::tfhe::PyTFHEBackend::inference_tree);
 }
 
 } // namespace ccc::tfhe
