@@ -5,7 +5,7 @@ import pytest
 # Add the build directory to the path so we can import the _cpp_real module
 # Assume the script is run from the root directory or tests directory
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-build_dir = os.path.join(project_root, 'cpp-real', 'build')
+build_dir = os.path.join(project_root, 'cpp', 'build')
 sys.path.append(build_dir)
 
 try:
@@ -110,6 +110,25 @@ def create_boolean_tree():
 def test_dt_helib_boolean():
     tree = create_boolean_tree()
     server = _cpp_real.DTHelibBooleanWrapper(tree)
+    
+    leaf_classes = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0]
+    ]
+    
+    # Test path going to Leaf 3 (Right, Right -> 150.0, 200.0)
+    features = [150.0, 200.0]
+    result = server.predict(features, leaf_classes)
+    
+    assert len(result) == 4
+    predicted_class = result.index(max(result))
+    assert predicted_class == 3
+
+def test_dt_tfhe():
+    tree = create_boolean_tree()
+    server = _cpp_real.DTTFHEWrapper(tree, 8)
     
     leaf_classes = [
         [1.0, 0.0, 0.0, 0.0],

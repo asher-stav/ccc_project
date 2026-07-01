@@ -13,64 +13,56 @@ sudo apt install -y python3-dev python3-pytest python3-pip pybind11-dev cmake g+
 
 echo ""
 echo "=================================================="
-echo "2. Installing HElib..."
+echo "2. Building cpp project..."
 echo "=================================================="
-bash scripts/install_helib.sh
+cd cpp
+bash build.sh
 
 echo ""
 echo "=================================================="
-echo "3. Installing SEAL..."
+echo "3. Running all Python tests in python/ folder..."
 echo "=================================================="
-bash scripts/install_seal.sh
+cd ..
+export PYTHONPATH="$(pwd)/build/python:$(pwd)/cpp/build"
+set +e
+ERRORS=0
+
+echo "Running pytest..."
+pytest python/test_python-cpp_calling.py
+if [ $? -ne 0 ]; then
+    ERRORS=$((ERRORS + 1))
+    echo "ERROR: pytest failed!"
+fi
 
 echo ""
 echo "=================================================="
-echo "4. Building ccc_project (Legacy cpp)..."
+echo "4. Running all C++ compiled tests in cpp..."
 echo "=================================================="
-rm -rf build
-mkdir build
-cd build
-cmake -Dhelib_DIR="$(pwd)/../third_party/helib_install/helib_pack/share/cmake/helib" \
-      -DSEAL_DIR="$(pwd)/../third_party/seal_install/lib/cmake/SEAL-4.1" ..
-make -j$(nproc)
+cd cpp/build
+
+run_test() {
+    echo "Running $1..."
+    ./$1
+    if [ $? -ne 0 ]; then
+        ERRORS=$((ERRORS + 1))
+        echo "ERROR: $1 failed!"
+    fi
+}
+
+run_test test_lr_seal
+run_test test_dt_seal
+run_test test_lr_helib
+run_test test_dt_helib
+run_test test_dt_helib_boolean
+run_test test_dt_tfhe
 
 echo ""
 echo "=================================================="
-echo "5. Building cpp-real..."
-echo "=================================================="
-cd ../cpp-real
-rm -rf build
-mkdir build
-cd build
-cmake ..
-make -j$(nproc)
-
-echo ""
-echo "=================================================="
-echo "6. Running all Python tests in tests/ folder..."
-echo "=================================================="
-cd ../../
-# Add both build directories to PYTHONPATH so both _ccc_he and _cpp_real can be imported
-export PYTHONPATH="$(pwd)/build/python:$(pwd)/cpp-real/build"
-pytest tests/
-
-echo ""
-echo "=================================================="
-echo "7. Running all C++ compiled tests in cpp-real..."
-echo "=================================================="
-cd cpp-real/build
-echo "Running test_lr_seal..."
-./test_lr_seal
-echo "Running test_dt_seal..."
-./test_dt_seal
-echo "Running test_lr_helib..."
-./test_lr_helib
-echo "Running test_dt_helib..."
-./test_dt_helib
-echo "Running test_dt_helib_boolean..."
-./test_dt_helib_boolean
-
-echo ""
-echo "=================================================="
-echo "SUCCESS: All tests passed successfully!"
-echo "=================================================="
+if [ $ERRORS -eq 0 ]; then
+    echo "SUCCESS: All tests passed successfully!"
+    echo "=================================================="
+else
+    echo "FAILURE: $ERRORS test(s) failed!"
+    echo "=================================================="
+    exit 1
+fi

@@ -66,6 +66,16 @@ Decision Tree inference requires evaluating the path for each leaf node. In HE, 
   - Ctxt-Ctxt multiplications are still required for the AND gates in the boolean circuits.
 - **Efficiency:** High memory footprint due to bitwise encryption. However, CPU instructions might be highly parallelizable. In practice, evaluating deep boolean circuits can be slow depending on the tree depth, but it is exact (no precision loss unlike CKKS).
 
+### 6. `DTTFHEWrapper` (TFHE - LWE)
+- **Configuration:** 110-bit security, using SPQLIOS FMA acceleration.
+- **Memory Footprint:**
+  - Encrypts individual bits into LWE samples. An LWE ciphertext is extremely lightweight (a few KB).
+  - An 8-bit integer takes only a few dozen KBs, making TFHE the most memory-efficient model for bitwise data in this project.
+- **CPU Instructions:**
+  - Executes gates (MUX, XNOR, AND) using fast Gate Bootstrapping.
+  - Each gate takes roughly ~10-20ms. Since comparisons are evaluated sequentially across the bits of the features, latency grows linearly with bit width and tree depth.
+- **Efficiency:** Very low memory footprint and high precision. Inference latency can be relatively high for complex paths since each boolean logic gate natively triggers a bootstrapping operation, but operations are highly predictable.
+
 ## Summary Table
 
 | Model | Scheme | Poly Degree | Ctxt Size | Computation Complexity | Memory Overhead |
@@ -75,3 +85,4 @@ Decision Tree inference requires evaluating the path for each leaf node. In HE, 
 | `DTSeal` | CKKS | 16384 | ~1.6 MB | High (Relin & Ctxt-Ctxt Mults) | Medium |
 | `DTHelib` | CKKS | ~32768 | ~4.9 MB | Very High | High |
 | `DTHelibBoolean`| BGV | ~16384 | ~1.2 MB x Bits | Medium-High (Boolean Circuits) | Very High |
+| `DTTFHE` | LWE | N/A | ~2 KB x Bits | Medium-High (Gate Bootstrapping) | Very Low |

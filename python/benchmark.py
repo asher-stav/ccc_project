@@ -22,7 +22,7 @@ logging.basicConfig(
 
 # Add the build directory to the path so we can import the _cpp_real module
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-build_dir = os.path.join(project_root, 'cpp-real', 'build')
+build_dir = os.path.join(project_root, 'cpp', 'build')
 sys.path.append(build_dir)
 
 try:
@@ -257,7 +257,17 @@ def main():
     )
     results.append(res)
     
-    # 7. Export results to Excel
+    # 7. Benchmark Decision Tree TFHE
+    res = benchmark_model(
+        "DTTFHEWrapper",
+        init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, 8),
+        predict_func=lambda server, q: server.predict(q, leaf_classes),
+        test_queries=dt_bool_queries,
+        kwargs_predict={}
+    )
+    results.append(res)
+    
+    # 8. Export results to Excel
     df = pd.DataFrame(results)
     excel_path = "benchmark_results.xlsx"
     df.to_excel(excel_path, index=False)
