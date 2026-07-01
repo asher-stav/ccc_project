@@ -61,6 +61,34 @@ else()
     find_path(TFHE_INCLUDE_DIR NAMES tfhe/tfhe.h PATHS /usr/local/include REQUIRED)
 endif()
 
+# for openFHE
+find_package(openfhe QUIET)
+if(NOT openfhe_FOUND)
+    message(STATUS "openFHE not found locally. Fetching from GitHub...")
+    FetchContent_Declare(
+        openfhe
+        GIT_REPOSITORY https://github.com/openfheorg/openfhe-development.git
+        GIT_TAG v1.5.1
+    )
+    # OpenFHE-specific configuration flags to speed up your build time
+    set(WITH_INTEL_HEXL ON CACHE BOOL "Use Intel HEXL acceleration if available" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "Disable OpenFHE native examples" FORCE)
+    set(BUILD_BENCHMARKS OFF CACHE BOOL "Disable OpenFHE benchmarks" FORCE)
+    set(BUILD_UNITTESTS OFF CACHE BOOL "Disable OpenFHE internal tests" FORCE)
+    FetchContent_MakeAvailable(openfhe)
+    # If built via FetchContent, these variables are set internally
+    set(OPENFHE_INCLUDES_FLAT
+        ${openfhe_SOURCE_DIR}/src/pke/include
+        ${openfhe_SOURCE_DIR}/src/core/include
+        ${openfhe_SOURCE_DIR}/src/binfhe/include
+        ${openfhe_SOURCE_DIR}/third-party/cereal/include
+        ${CMAKE_BINARY_DIR}/_deps/openfhe-build/src/core
+        ${CMAKE_BINARY_DIR}/_deps/openfhe-build/src/pke)
+else()
+    # Use the package-provided include directories when OpenFHE is available on the system.
+    set(OPENFHE_INCLUDES_FLAT ${OPENFHE_INCLUDE_DIRS})
+endif()
+
 
 # Add Linear Regression library
 add_library(linear_regression_seal src/LinearRegression/LinearRegressionSeal.cpp)
@@ -92,6 +120,16 @@ add_library(decision_tree_tfhe src/DecisionTree/DecisionTreeTFHE.cpp src/Decisio
 target_include_directories(decision_tree_tfhe PUBLIC include/DecisionTree include ${TFHE_INCLUDE_DIR})
 target_link_libraries(decision_tree_tfhe PUBLIC ${TFHE_LIBRARY})
 
+# Add Linear Regression OpenFHE library
+add_library(linear_regression_openfhe src/LinearRegression/LinearRegressionOpenFHE.cpp)
+target_include_directories(linear_regression_openfhe PUBLIC include/LinearRegression include ${OPENFHE_INCLUDES_FLAT})
+target_link_libraries(linear_regression_openfhe PUBLIC OPENFHEpke)
+
+# Add Decision Tree OpenFHE Boolean library
+add_library(decision_tree_openfhe_boolean src/DecisionTree/DecisionTreeOpenFHEBoolean.cpp)
+target_include_directories(decision_tree_openfhe_boolean PUBLIC include/DecisionTree include)
+target_link_libraries(decision_tree_openfhe_boolean PUBLIC openfhe)
+
 
 # Add test executables
 add_executable(test_lr_seal src/Tests/test_lr_seal.cpp)
@@ -111,6 +149,12 @@ target_link_libraries(test_dt_helib_boolean PRIVATE decision_tree_helib_boolean)
 
 add_executable(test_dt_tfhe src/Tests/test_dt_tfhe.cpp)
 target_link_libraries(test_dt_tfhe PRIVATE decision_tree_tfhe)
+
+add_executable(test_lr_openfhe src/Tests/test_lr_openfhe.cpp)
+target_link_libraries(test_lr_openfhe PRIVATE linear_regression_openfhe OPENFHEpke)
+
+add_executable(test_dt_openfhe_boolean src/Tests/test_dt_openfhe_boolean.cpp)
+target_link_libraries(test_dt_openfhe_boolean PRIVATE decision_tree_openfhe_boolean)
 
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 find_package(pybind11 CONFIG QUIET)
@@ -134,5 +178,7 @@ target_link_libraries(_cpp_real PRIVATE
     decision_tree_seal 
     decision_tree_helib 
     decision_tree_helib_boolean
-    decision_tree_tfhe)
-
+    decision_tree_tfhe
+    linear_regression_openfhe
+    decision_tree_openfhe_boolean
+)
