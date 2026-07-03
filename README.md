@@ -82,7 +82,7 @@ Alternatively, to run just the Python bindings tests:
 python3 -m pytest python/test_python-cpp_calling.py -v
 ```
 
-## Example Usage
+### Example Usage
 
 Here is a simple example demonstrating the explicit Client-Server separation when running Logistic Regression using Microsoft SEAL.
 
