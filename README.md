@@ -48,7 +48,7 @@ To build the C++ core and the Python PyBind11 module:
 ```bash
 cd cpp
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build -j2
 ```
 
 The compiled Python module `_cpp_real.so` will be available in the `cpp/build/` directory (which the python scripts automatically append to their path).
