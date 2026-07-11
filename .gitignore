@@ -58,6 +58,8 @@ compile_commands.json
 # Temporary files
 *.tmp
 *.log
+benchmark_logs.txt
+benchmark_results.xlsx
 *.bak
 *.swp
 
