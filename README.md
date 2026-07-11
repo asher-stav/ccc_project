@@ -38,7 +38,7 @@ The C++ backend provides several PyBind11 wrappers that encapsulate the Client-S
 - **Microsoft SEAL**
 - **HElib**
 - **TFHE** (Backend)
-- **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn`, `torch`
+- **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn`
 - **pytest** (for testing)
 
 ## Build Instructions
@@ -46,7 +46,7 @@ The C++ backend provides several PyBind11 wrappers that encapsulate the Client-S
 To build the C++ core and the Python PyBind11 module:
 
 ```bash
-cd ccc_project
+cd cpp
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ```

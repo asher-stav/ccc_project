@@ -119,9 +119,6 @@ public:
             vec[j] = features[j];
         }
         helib::Ptxt<helib::CKKS> ptxt_features(*_context, vec);
-        OpaqueCtxtHelib encrypted_features{*_public_key}; // wait, helib Ctxt requires public key to construct
-        // better to use copy constructor or empty construct
-        // Actually, Ctxt requires PubKey ref. So:
         helib::Ctxt ct(*_public_key);
         _public_key->Encrypt(ct, ptxt_features);
         return OpaqueCtxtHelib{ct};
@@ -413,37 +410,69 @@ PYBIND11_MODULE(_cpp_real, m) {
     // Model Wrappers
     py::class_<ccc::LRSealWrapper>(m, "LRSealWrapper")
         .def(py::init<>())
-        .def("encrypt", &ccc::LRSealWrapper::encrypt)
-        .def("predict", &ccc::LRSealWrapper::predict)
-        .def("decrypt", &ccc::LRSealWrapper::decrypt);
+        .def("encrypt", &ccc::LRSealWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::LRSealWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("weights"),
+             py::arg("bias"))
+        .def("decrypt", &ccc::LRSealWrapper::decrypt, py::arg("encrypted_result"));
 
     py::class_<ccc::LRHelibWrapper>(m, "LRHelibWrapper")
         .def(py::init<>())
-        .def("encrypt", &ccc::LRHelibWrapper::encrypt)
-        .def("predict", &ccc::LRHelibWrapper::predict)
-        .def("decrypt", &ccc::LRHelibWrapper::decrypt);
+        .def("encrypt", &ccc::LRHelibWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::LRHelibWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("weights"),
+             py::arg("bias"))
+        .def("decrypt", &ccc::LRHelibWrapper::decrypt, py::arg("encrypted_result"));
 
     py::class_<ccc::DTSealWrapper>(m, "DTSealWrapper")
-        .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("encrypt", &ccc::DTSealWrapper::encrypt)
-        .def("predict", &ccc::DTSealWrapper::predict)
-        .def("decrypt", &ccc::DTSealWrapper::decrypt);
+        .def(py::init<const std::vector<ccc::TreeNode>&>(), py::arg("tree_nodes"))
+        .def("encrypt", &ccc::DTSealWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::DTSealWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("leaf_classes"))
+        .def("decrypt",
+             &ccc::DTSealWrapper::decrypt,
+             py::arg("encrypted_result"),
+             py::arg("num_classes"));
 
     py::class_<ccc::DTHelibWrapper>(m, "DTHelibWrapper")
-        .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("encrypt", &ccc::DTHelibWrapper::encrypt)
-        .def("predict", &ccc::DTHelibWrapper::predict)
-        .def("decrypt", &ccc::DTHelibWrapper::decrypt);
+        .def(py::init<const std::vector<ccc::TreeNode>&>(), py::arg("tree_nodes"))
+        .def("encrypt", &ccc::DTHelibWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::DTHelibWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("leaf_classes"))
+        .def("decrypt",
+             &ccc::DTHelibWrapper::decrypt,
+             py::arg("encrypted_result"),
+             py::arg("num_classes"));
         
     py::class_<ccc::DTHelibBooleanWrapper>(m, "DTHelibBooleanWrapper")
-        .def(py::init<const std::vector<ccc::TreeNode>&>())
-        .def("encrypt", &ccc::DTHelibBooleanWrapper::encrypt)
-        .def("predict", &ccc::DTHelibBooleanWrapper::predict)
-        .def("decrypt", &ccc::DTHelibBooleanWrapper::decrypt);
+        .def(py::init<const std::vector<ccc::TreeNode>&>(), py::arg("tree_nodes"))
+        .def("encrypt", &ccc::DTHelibBooleanWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::DTHelibBooleanWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("leaf_classes"))
+        .def("decrypt",
+             &ccc::DTHelibBooleanWrapper::decrypt,
+             py::arg("encrypted_result"),
+             py::arg("num_classes"));
 
     py::class_<ccc::DTTFHEWrapper>(m, "DTTFHEWrapper")
         .def(py::init<const std::vector<ccc::TreeNode>&, int>(), py::arg("tree_nodes"), py::arg("bit_size") = 8)
-        .def("encrypt", &ccc::DTTFHEWrapper::encrypt)
-        .def("predict", &ccc::DTTFHEWrapper::predict)
-        .def("decrypt", &ccc::DTTFHEWrapper::decrypt);
+        .def("encrypt", &ccc::DTTFHEWrapper::encrypt, py::arg("features"))
+        .def("predict",
+             &ccc::DTTFHEWrapper::predict,
+             py::arg("encrypted_features"),
+             py::arg("leaf_classes"))
+        .def("decrypt",
+             &ccc::DTTFHEWrapper::decrypt,
+             py::arg("encrypted_result"),
+             py::arg("num_classes"));
 }

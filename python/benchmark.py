@@ -4,9 +4,9 @@ import time
 import logging
 import pandas as pd
 import numpy as np
+import _cpp_real
 
-import torch
-import torch.nn as nn
+from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeClassifier
 import argparse
 
@@ -31,43 +31,22 @@ except ImportError as e:
     logging.error(f"Could not import _cpp_real, skipping tests. Did you build it? Error: {e}")
     sys.exit(1)
 
-# ---------------------------------------------------------
-# PyTorch Logistic Regression Extraction
-# ---------------------------------------------------------
-class LogisticRegressionTorch(nn.Module):
-    def __init__(self, input_dim):
-        super(LogisticRegressionTorch, self).__init__()
-        self.linear = nn.Linear(input_dim, 1)
-        
-    def forward(self, x):
-        return torch.sigmoid(self.linear(x))
-
 def train_and_extract_lr(input_dim=4, X_train=None, y_train=None):
-    logging.info("Training PyTorch Logistic Regression model...")
+    logging.info("Training Scikit-Learn Linear Regression model...")
     if X_train is not None and y_train is not None:
-        X = torch.tensor(X_train, dtype=torch.float32)
-        y = torch.tensor(y_train, dtype=torch.float32).view(-1, 1)
-        input_dim = X.shape[1]
+        X = X_train
+        y = y_train
     else:
         # Dummy training data
         logging.info("No LR data provided, using dummy data.")
-        X = torch.randn(100, input_dim)
-        y = torch.randint(0, 2, (100, 1)).float()
+        X = np.random.rand(100, input_dim)
+        y = np.random.randint(0, 2, (100, 1))
     
-    model = LogisticRegressionTorch(input_dim)
-    criterion = nn.BCELoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
-    
-    for _ in range(50): # Fast training
-        optimizer.zero_grad()
-        outputs = model(X)
-        loss = criterion(outputs, y)
-        loss.backward()
-        optimizer.step()
-        
-    # Extract weights and bias
-    weights = model.linear.weight.detach().numpy()[0].tolist()
-    bias = model.linear.bias.detach().item()
+    model = LinearRegression()
+    model.fit(X, y)
+
+    weights = model.coef_[0].tolist()
+    bias = float(np.atleast_1d(model.intercept_)[0])
     logging.info(f"Extracted LR Weights: {weights}, Bias: {bias}")
     return weights, bias
 
@@ -156,7 +135,7 @@ def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, t
 
 def main():
     parser = argparse.ArgumentParser(description="Benchmark HE models with custom datasets")
-    parser.add_argument("--lr-data", type=str, help="Path to CSV for Logistic Regression (last column is target)")
+    parser.add_argument("--lr-data", type=str, help="Path to CSV for Linear Regression (last column is target)")
     parser.add_argument("--dt-data", type=str, help="Path to CSV for Decision Tree (last column is target)")
     args = parser.parse_args()
 
@@ -200,7 +179,7 @@ def main():
 
     results = []
 
-    # 2. Benchmark Logistic Regression SEAL
+    # 2. Benchmark Linear Regression SEAL
     res = benchmark_model(
         "LRSealWrapper",
         init_func=lambda: _cpp_real.LRSealWrapper(),
@@ -213,7 +192,7 @@ def main():
     )
     results.append(res)
     
-    # 3. Benchmark Logistic Regression HElib
+    # 3. Benchmark Linear Regression HElib
     res = benchmark_model(
         "LRHelibWrapper",
         init_func=lambda: _cpp_real.LRHelibWrapper(),
@@ -226,6 +205,7 @@ def main():
     )
     results.append(res)
     
+    """
     # 4. Benchmark Decision Tree SEAL
     res = benchmark_model(
         "DTSealWrapper",
@@ -283,6 +263,6 @@ def main():
     excel_path = "benchmark_results.xlsx"
     df.to_excel(excel_path, index=False)
     logging.info(f"Benchmarking complete. Results saved to {excel_path} and benchmark_logs.txt")
-
+    """
 if __name__ == "__main__":
     main()
