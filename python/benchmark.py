@@ -204,7 +204,6 @@ def main():
     )
     results.append(res)
     
-    """
     # 4. Benchmark Decision Tree SEAL
     res = benchmark_model(
         "DTSealWrapper",
@@ -262,6 +261,6 @@ def main():
     excel_path = "benchmark_results.xlsx"
     df.to_excel(excel_path, index=False)
     logging.info(f"Benchmarking complete. Results saved to {excel_path} and benchmark_logs.txt")
-    """
+    
 if __name__ == "__main__":
     main()
