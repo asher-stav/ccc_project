@@ -8,8 +8,7 @@ echo "=================================================="
 echo "1. Installing system dependencies..."
 echo "=================================================="
 # Required for building SEAL/HElib, the python wrapper, and running tests
-sudo apt update
-sudo apt install -y python3-dev python3-pytest python3-pip pybind11-dev cmake g++ git curl build-essential wget m4
+./dependencies.sh
 
 echo ""
 echo "=================================================="
