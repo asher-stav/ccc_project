@@ -16,7 +16,6 @@ LINEAR_REGRESSION_DATASET = "hetmengar/medical-insurance-cost-prediction"
 LINEAR_REGRESSION_DATSET_FILE = "medical-charges.csv"
 
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -53,55 +52,56 @@ def load_data():
 
 
 def benchmark_sklearn_lr(X_train, y_train, X_test, y_test):
-    logging.info(f"--- Benchmarking Scikit-Learn Linear Regression ---")
+    name = "LRSklearn"
+    logging.info(f"--- Benchmarking {name} ---")
 
     start_init = time.perf_counter()
     lr = LinearRegression()
     end_init = time.perf_counter()
     init_time = end_init - start_init
+    logging.info(f"{name} initialization time: {init_time:.4f} seconds")
     
     lr.fit(X_train, y_train)
 
     start_inf = time.perf_counter()
     preds = lr.predict(X_test)
     end_inf = time.perf_counter()
-
     avg_inf_time = (end_inf - start_inf) / len(X_test)
+    logging.info(f"{name} mean inference time: {avg_inf_time:.4f} seconds")
+
     mse = mean_squared_error(y_test, preds)
-    logging.info(f'Scikit-Learn Linear Regression MSE: {mse:.4f}')
+    logging.info(f'{name} MSE: {mse:.4f}')
 
     weights = lr.coef_.tolist()
     bias = float(np.atleast_1d(lr.intercept_)[0])
     logging.info(f"Extracted LR Weights: {weights}, Bias: {bias}")
 
     results = {
-        "model": "sklearn_lr",
+        "model": name,
         "mse": mse,
-        "init_time_sec": init_time,
-        "avg_inf_time_": avg_inf_time
+        "avg_encryption_time": None,
+        "init_time": init_time,
+        "avg_decryption_time": None,
+        "avg_inference_time": avg_inf_time
     }
+
+    logging.info(f"Finished {name} benchmarking")
 
     return weights, bias, results
 
 
-# ---------------------------------------------------------
-# Benchmarking Engine
-# ---------------------------------------------------------
 def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, X_test, y_test, kwargs_predict, kwargs_decrypt):
     logging.info(f"--- Benchmarking {name} ---")
     
-    # Measure Initialization time
     start_init = time.perf_counter()
     server = init_func()
     end_init = time.perf_counter()
     init_time = end_init - start_init
-    logging.info(f"{name} Initialization Time: {init_time:.4f} seconds")
+    logging.info(f"{name} initialization time: {init_time:.4f} seconds")
     
-    # Measure Inference per query
     encryption_times = []
     inference_times = []
     decryption_times = []
-
     preds = []
     
     for q in X_test:
@@ -114,8 +114,6 @@ def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, X
         enc_res = predict_func(server, enc_q, **kwargs_predict)
         end_inf = time.perf_counter()
         inference_times.append(end_inf - start_inf)
-
-        server.decrypt(enc_res)
         
         start_dec = time.perf_counter()
         res = decrypt_func(server, enc_res, **kwargs_decrypt)
@@ -127,18 +125,19 @@ def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, X
     avg_enc_time = np.mean(encryption_times)
     avg_inf_time = np.mean(inference_times)
     avg_dec_time = np.mean(decryption_times)
+    mse = mean_squared_error(y_test, preds)
 
-    # print(preds)
-    print(f'{mean_squared_error(y_test, preds):.4f}')
-    
-    logging.info(f"{name} Encrypt Time: {avg_enc_time:.4f}s, Inference Time: {avg_inf_time:.4f}s, Decrypt Time: {avg_dec_time:.4f}s")
+    logging.info(f"{name} mean encryption time: {avg_enc_time:.4f} seconds")
+    logging.info(f"{name} mean inference time: {avg_inf_time:.4f} seconds")
+    logging.info(f"{name} mean decryption time: {avg_dec_time:.4f} seconds")
+    logging.info(f'{name} MSE: {mse:.4f}')
     
     return {
-        "Model": name,
-        "Init_Time_sec": init_time,
-        "Avg_Encryption_Time_sec": avg_enc_time,
-        "Avg_Inference_Time_sec": avg_inf_time,
-        "Avg_Decryption_Time_sec": avg_dec_time
+        "model": name,
+        "init_time": init_time,
+        "avg_encryption_time": avg_enc_time,
+        "avg_inference_time": avg_inf_time,
+        "avg_decryption_time": avg_dec_time
     }
 
 def main():
@@ -153,29 +152,9 @@ def main():
     X_test = X_test.values.tolist()
     y_test = y_test.values.tolist()
 
-    # parser = argparse.ArgumentParser(description="Benchmark HE models with custom datasets")
-    # parser.add_argument("--lr-data", type=str, help="Path to CSV for Linear Regression (last column is target)")
-    # args = parser.parse_args()
+    results = [sklearn_results]
 
-    # # Load custom datasets if provided
-    # X_lr, y_lr = None, None
-    # lr_queries = None
-    # if args.lr_data and os.path.exists(args.lr_data):
-    #     df_lr = pd.read_csv(args.lr_data)
-    #     X_lr = df_lr.iloc[:, :-1].values
-    #     y_lr = df_lr.iloc[:, -1].values
-    #     lr_queries = X_lr[:5].tolist()
-    #     input_dim = X_lr.shape[1]
-    # else:
-    #     input_dim = 4
-    #     lr_queries = [list(np.random.rand(4)) for _ in range(5)]
-
-    # 1. Train models & extract
-    # lr_weights, lr_bias = train_and_extract_lr(input_dim=input_dim, X_train=X_lr, y_train=y_lr)
-
-    results = []
-
-    # 2. Benchmark Linear Regression SEAL
+    # Benchmark SEAL Linear Regression
     res = benchmark_model(
         "LRSealWrapper",
         init_func=lambda: _cpp_real.LRSealWrapper(),
@@ -189,7 +168,7 @@ def main():
     )
     results.append(res)
     
-    # 3. Benchmark Linear Regression HElib
+    # Benchmark HElib Linear Regression
     res = benchmark_model(
         "LRHelibWrapper",
         init_func=lambda: _cpp_real.LRHelibWrapper(),
