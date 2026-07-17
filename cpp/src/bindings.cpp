@@ -92,7 +92,7 @@ class LRHelibWrapper {
 public:
     LRHelibWrapper() {
         long m = 16384; 
-        long bits = 119;
+        long bits = 200;
         long c = 2;
         long precision = 40;
         
