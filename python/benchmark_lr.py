@@ -134,6 +134,7 @@ def benchmark_model(name, init_func, encrypt_func, predict_func,
     
     return {
         "model": name,
+        "mse": mse,
         "init_time": init_time,
         "avg_encryption_time": avg_enc_time,
         "avg_inference_time": avg_inf_time,
