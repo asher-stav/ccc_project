@@ -52,6 +52,59 @@ def load_data():
 
     return df
 
+
+def benchmark_sklearn_dt(X_train, y_train, X_test, y_test, max_depth=None):
+    name = "DTSklearn"
+    logging.info(f"--- Benchmarking {name} ---")
+
+    start_init = time.perf_counter()
+    model = DecisionTreeClassifier(max_depth=max_depth)
+    end_init = time.perf_counter()
+    init_time = end_init - start_init
+    logging.info(f"{name} initialization time: {init_time:.4f} seconds")
+    
+    model.fit(X_train, y_train)
+
+    start_inf = time.perf_counter()
+    preds = model.predict(X_test)
+    end_inf = time.perf_counter()
+    avg_inf_time = (end_inf - start_inf) / len(X_test)
+    logging.info(f"{name} mean inference time: {avg_inf_time:.4f} seconds")
+
+    accuracy = accuracy_score(y_test, preds)
+    logging.info(f'{name} accuracy: {accuracy:.4f}')
+
+    results = {
+        "model": name,
+        "accuracy": accuracy,
+        "avg_encryption_time": None,
+        "init_time": init_time,
+        "avg_decryption_time": None,
+        "avg_inference_time": avg_inf_time
+    }
+
+    tree = model.tree_
+    nodes = []
+    
+    for i in range(tree.node_count):
+        # current node isn't a leaf
+        if tree.children_left[i] != tree.children_right[i]:
+            feat = int(tree.feature[i])
+            thresh = float(tree.threshold[i])
+            left = int(tree.children_left[i])
+            right = int(tree.children_right[i])
+            nodes.append(_cpp_real.TreeNode.GreaterThan(feat, thresh, left, right))
+        # current node is a leaf
+        else:
+            leaf_val = tree.value[i][0]
+            leaf_class = int(np.argmax(leaf_val))
+            nodes.append(_cpp_real.TreeNode.Leaf(leaf_class))
+    
+    logging.info(f"Finished {name} benchmarking")
+
+    return nodes, results
+
+
 # ---------------------------------------------------------
 # Scikit-Learn Decision Tree Extraction
 # ---------------------------------------------------------
@@ -144,14 +197,11 @@ def main():
     logging.info(f"Train size: {len(X_train)} Test size: {len(X_test)}")
 
     num_classes = len(y.unique())
-    dt_nodes = train_and_extract_dt(max_depth=2, X_train=X_train, y_train=y_train)
-
-    results = []
-    leaf_classes = [
-        [1.0, 0.0],
-        [0.0, 1.0]
-    ]
-
+    dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, X_test, y_test)
+    
+    leaf_classes = np.eye(num_classes).tolist()
+    results = [sklearn_results]
+    
     # 4. Benchmark Decision Tree SEAL
     # res = benchmark_model(
     #     "DTSealWrapper",
