@@ -12,7 +12,7 @@ from sklearn.metrics import mean_squared_error
 import utils
 
 LINEAR_REGRESSION_DATASET = "hetmengar/medical-insurance-cost-prediction"
-LINEAR_REGRESSION_DATSET_FILE = "medical-charges.csv"
+LINEAR_REGRESSION_DATASET_FILE = "medical-charges.csv"
 
 
 logging.basicConfig(
@@ -38,7 +38,7 @@ except ImportError as e:
 
 def load_data():
     logging.info('Loading linear regression dataset...')
-    df = utils.load_dataset(LINEAR_REGRESSION_DATASET, LINEAR_REGRESSION_DATSET_FILE)
+    df = utils.load_dataset(LINEAR_REGRESSION_DATASET, LINEAR_REGRESSION_DATASET_FILE)
     logging.info('Loaded dataset successfully')
 
     logging.info('Preprocessing dataset...')
