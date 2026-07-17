@@ -2,7 +2,6 @@ import sys
 import os
 import time
 import logging
-import pandas as pd
 import numpy as np
 
 from sklearn.linear_model import LinearRegression
@@ -20,12 +19,12 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
-        logging.FileHandler("benchmark_logs.txt"),
+        logging.FileHandler("benchmark_lr.log"),
         logging.StreamHandler()
     ]
 )
 
-# Add the build directory to the path so we can import the _cpp_real module
+# Add build directory to the path so we can import _cpp_real module
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 build_dir = os.path.join(project_root, 'cpp', 'build')
 sys.path.append(build_dir)
@@ -33,7 +32,7 @@ sys.path.append(build_dir)
 try:
     import _cpp_real
 except ImportError as e:
-    logging.error(f"Could not import _cpp_real, skipping tests. Did you build it? Error: {e}")
+    logging.error(f"Could not import _cpp_real. Did you build it? Error: {e}")
     sys.exit(1)
 
 
@@ -90,7 +89,8 @@ def benchmark_sklearn_lr(X_train, y_train, X_test, y_test):
     return weights, bias, results
 
 
-def benchmark_model(name, init_func, encrypt_func, predict_func, decrypt_func, X_test, y_test, kwargs_predict, kwargs_decrypt):
+def benchmark_model(name, init_func, encrypt_func, predict_func, 
+                    decrypt_func, X_test, y_test, kwargs_predict, kwargs_decrypt):
     logging.info(f"--- Benchmarking {name} ---")
     
     start_init = time.perf_counter()
@@ -146,6 +146,7 @@ def main():
     logging.info('Splitting dataset to train and test')
     X, y = utils.get_X_y(df, 'charges')
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
+    logging.info(f"Train size: {len(X_train)} Test size: {len(X_test)}")
     
     weights, bias, sklearn_results = benchmark_sklearn_lr(X_train, y_train, X_test, y_test)
 
@@ -181,11 +182,9 @@ def main():
         kwargs_decrypt={}
     )
     results.append(res)
-    
-    df = pd.DataFrame(results)
-    excel_path = "benchmark_results.xlsx"
-    df.to_excel(excel_path, index=False)
-    logging.info(f"Benchmarking complete. Results saved to {excel_path} and benchmark_logs.txt")
+
+    results_path = utils.save_results(results, 'linear_regression.csv')
+    logging.info(f"Linear Regression benchmark complete. Results saved to {results_path} and benchmark_lr.log")
     
 if __name__ == "__main__":
     main()
