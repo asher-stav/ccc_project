@@ -233,10 +233,8 @@ def main():
     )
     results.append(res)
     
-    # df = pd.DataFrame(results)
-    # excel_path = "benchmark_results.xlsx"
-    # df.to_excel(excel_path, index=False)
-    # logging.info(f"Benchmarking complete. Results saved to {excel_path} and benchmark_logs.txt")
+    results_path = utils.save_results(results, 'decision_tree.csv')
+    logging.info(f"Decision Tree benchmark complete. Results saved to {results_path} and benchmark_dt.log")
     
 if __name__ == "__main__":
     main()
