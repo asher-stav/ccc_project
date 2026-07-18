@@ -2,7 +2,6 @@ import sys
 import os
 import time
 import logging
-import pandas as pd
 import numpy as np
 
 from sklearn.tree import DecisionTreeClassifier
@@ -33,7 +32,7 @@ sys.path.append(build_dir)
 try:
     import _cpp_real
 except ImportError as e:
-    logging.error(f"Could not import _cpp_real, skipping tests. Did you build it? Error: {e}")
+    logging.error(f"Could not import _cpp_real. Did you build it? Error: {e}")
     sys.exit(1)
 
 
@@ -167,10 +166,9 @@ def main():
     logging.info(f"Train size: {len(X_train)} Test size: {len(X_test)}")
 
     num_classes = len(y.unique())
-    dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, X_test, y_test, 2)
-    
-    X_test = X_test.iloc[:20]
-    y_test = y_test.iloc[:20]
+    max_depth = 2
+    dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, X_test, y_test, max_depth=max_depth)
+
     X_test = X_test.values.tolist()
     y_test = y_test.values.tolist()
 
