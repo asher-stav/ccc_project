@@ -38,8 +38,20 @@ The C++ backend provides several PyBind11 wrappers that encapsulate the Client-S
 - **Microsoft SEAL**
 - **HElib**
 - **TFHE** (Backend)
+- System dependencies: `libgmp-dev`, `libntl-dev`, `pybind11-dev`
 - **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn`
 - **pytest** (for testing)
+
+The python dependencies can be installed with:
+```bash
+pip install -r requirements.txt
+```
+
+The system dependencies can be installed by running:
+```bash
+./dependencies.sh
+```
+This script also installs the python dependencies.
 
 ## Build Instructions
 
