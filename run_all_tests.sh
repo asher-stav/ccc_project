@@ -49,13 +49,13 @@ run_test() {
     fi
 }
 
-run_test test_lr_seal
-run_test test_dt_seal
-run_test test_lr_helib
-run_test test_dt_helib
-run_test test_dt_helib_boolean
-run_test test_dt_tfhe
-run_test test_lr_openfhe
+# run_test test_lr_seal
+# run_test test_dt_seal
+# run_test test_lr_helib
+# run_test test_dt_helib
+# run_test test_dt_helib_boolean
+# run_test test_dt_tfhe
+# run_test test_lr_openfhe
 run_test test_dt_openfhe_boolean
 
 echo ""

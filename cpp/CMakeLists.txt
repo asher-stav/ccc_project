@@ -127,8 +127,8 @@ target_link_libraries(linear_regression_openfhe PUBLIC OPENFHEpke)
 
 # Add Decision Tree OpenFHE Boolean library
 add_library(decision_tree_openfhe_boolean src/DecisionTree/DecisionTreeOpenFHEBoolean.cpp)
-target_include_directories(decision_tree_openfhe_boolean PUBLIC include/DecisionTree include)
-target_link_libraries(decision_tree_openfhe_boolean PUBLIC openfhe)
+target_include_directories(decision_tree_openfhe_boolean PUBLIC include/DecisionTree include ${OPENFHE_INCLUDES_FLAT})
+target_link_libraries(decision_tree_openfhe_boolean PUBLIC OPENFHEpke)
 
 
 # Add test executables
@@ -154,7 +154,7 @@ add_executable(test_lr_openfhe src/Tests/test_lr_openfhe.cpp)
 target_link_libraries(test_lr_openfhe PRIVATE linear_regression_openfhe OPENFHEpke)
 
 add_executable(test_dt_openfhe_boolean src/Tests/test_dt_openfhe_boolean.cpp)
-target_link_libraries(test_dt_openfhe_boolean PRIVATE decision_tree_openfhe_boolean)
+target_link_libraries(test_dt_openfhe_boolean PRIVATE decision_tree_openfhe_boolean OPENFHEpke)
 
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 find_package(pybind11 CONFIG QUIET)
