@@ -9,9 +9,11 @@
 #include "DecisionTreeTFHE.hpp"
 #include "TFHEBackend.hpp"
 #include "TreeNode.hpp"
+#include "DecisionTreeOpenFHEBoolean.hpp"
 
 #include <seal/seal.h>
 #include <helib/helib.h>
+#include "binfhecontext.h"
 
 #include <vector>
 #include <memory>
@@ -31,6 +33,9 @@ struct OpaqueCtxt2DArrayHelib { std::vector<std::vector<helib::Ctxt>> cts; };
 
 struct OpaqueEncBitsTFHE { tfhe::EncBitsPtr ct; };
 struct OpaqueEncBitsArrayTFHE { std::vector<tfhe::EncBitsPtr> cts; };
+
+struct OpaqueCtxtOpenFHEBoolean { std::vector<lbcrypto::LWECiphertext> ct; };
+struct OPaqueEncBitOpenFHEBoolean { lbcrypto::LWECiphertext ct; };
 
 class LRSealWrapper {
 public:
@@ -377,6 +382,33 @@ private:
     int _bit_size;
 };
 
+class DTOpenFHEBooleanWrapper {
+public:
+    DTOpenFHEBooleanWrapper(const std::vector<OpenFHETreeNode>& tree_nodes) {
+
+    }
+
+    OpaqueCtxtOpenFHEBoolean encrypt(const std::vector<double>& features) {
+        OpaqueCtxtOpenFHEBoolean encrypted_features;
+        // Implement encryption logic for OpenFHE Boolean
+        return encrypted_features;
+    }
+
+    OpaqueCtxtOpenFHEBoolean predict(const OpaqueCtxtOpenFHEBoolean& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+        OpaqueCtxtOpenFHEBoolean encrypted_result;
+        // Implement prediction logic for OpenFHE Boolean
+        return encrypted_result;
+    }
+
+    std::vector<double> decrypt(const OpaqueCtxtOpenFHEBoolean& encrypted_result, size_t num_classes) {
+        std::vector<double> result(num_classes, 0.0);
+        // Implement decryption logic for OpenFHE Boolean
+        return result;
+    }
+private:
+    std::unique_ptr<DecisionTreeOpenFHEBoolean> _server;
+};
+
 } // namespace ccc
 
 
@@ -409,6 +441,9 @@ PYBIND11_MODULE(_cpp_real, m) {
     
     py::class_<ccc::OpaqueEncBitsTFHE>(m, "OpaqueEncBitsTFHE");
     py::class_<ccc::OpaqueEncBitsArrayTFHE>(m, "OpaqueEncBitsArrayTFHE").def(py::init<>());
+
+    py::class_<ccc::OpaqueCtxtOpenFHEBoolean>(m, "OpaqueCtxtOpenFHEBoolean").def(py::init<>());
+    py::class_<ccc::OpaqueEncBitOpenFHEBoolean>(m, "OpaqueEncBitOpenFHEBoolean").def(py::init<>());
 
     // Model Wrappers
     py::class_<ccc::LRSealWrapper>(m, "LRSealWrapper")
@@ -446,4 +481,10 @@ PYBIND11_MODULE(_cpp_real, m) {
         .def("encrypt", &ccc::DTTFHEWrapper::encrypt)
         .def("predict", &ccc::DTTFHEWrapper::predict)
         .def("decrypt", &ccc::DTTFHEWrapper::decrypt);
+
+    py::class_<ccc::DTOpenFHEBooleanWrapper>(m, "DTOpenFHEBooleanWrapper")
+        .def(py::init<const std::vector<ccc::OpenFHETreeNode>&>())
+        .def("encrypt", &ccc::DTOpenFHEBooleanWrapper::encrypt)
+        .def("predict", &ccc::DTOpenFHEBooleanWrapper::predict)
+        .def("decrypt", &ccc::DTOpenFHEBooleanWrapper::decrypt);
 }
