@@ -20,6 +20,7 @@
 #include <cmath>
 #include <complex>
 
+using namespace lbcrypto;
 namespace py = pybind11;
 
 namespace ccc {
@@ -34,8 +35,8 @@ struct OpaqueCtxt2DArrayHelib { std::vector<std::vector<helib::Ctxt>> cts; };
 struct OpaqueEncBitsTFHE { tfhe::EncBitsPtr ct; };
 struct OpaqueEncBitsArrayTFHE { std::vector<tfhe::EncBitsPtr> cts; };
 
-struct OpaqueCtxtOpenFHEBoolean { std::vector<lbcrypto::LWECiphertext> ct; };
-struct OPaqueEncBitOpenFHEBoolean { lbcrypto::LWECiphertext ct; };
+struct OpaqueCtxtOpenFHEBoolean { LWECiphertext ct; };
+struct OpaqueCtxtArrayOpenFHEBoolean { std::vector<LWECiphertext> ct; };
 
 class LRSealWrapper {
 public:
@@ -384,29 +385,73 @@ private:
 
 class DTOpenFHEBooleanWrapper {
 public:
-    DTOpenFHEBooleanWrapper(const std::vector<OpenFHETreeNode>& tree_nodes) {
+    DTOpenFHEBooleanWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 4) 
+        : _bit_size(bit_size), _plaintext_modulus(16), _boolean_modulus(2) 
+    {
+        _context = lbcrypto::BinFHEContext();
+        _context.GenerateBinFHEContext(STD128, true, 11);
 
+        _sk = _context.KeyGen();
+        _context.BTKeyGen(_sk); 
+
+        std::vector<OpenFHETreeNode> openfhe_tree_nodes;
+        for (const auto& node : tree_nodes) {
+            OpenFHETreeNode openfhe_node;
+            openfhe_node.type = static_cast<OpenFHENodeType>(node.type);
+            openfhe_node.feature_index = node.feature_index;
+            openfhe_node.threshold_or_target = node.threshold_or_target;
+            openfhe_node.leaf_index = encrypt_integer(node.leaf_index);
+            openfhe_node.left_child = node.left_child;
+            openfhe_node.right_child = node.right_child;
+            openfhe_tree_nodes.push_back(openfhe_node);
+        }
+        _server = std::make_unique<DecisionTreeOpenFHEBoolean>(_context, openfhe_tree_nodes);
     }
 
-    OpaqueCtxtOpenFHEBoolean encrypt(const std::vector<double>& features) {
-        OpaqueCtxtOpenFHEBoolean encrypted_features;
-        // Implement encryption logic for OpenFHE Boolean
+    OpaqueCtxtArrayOpenFHEBoolean encrypt(const std::vector<double>& features) {
+        OpaqueCtxtArrayOpenFHEBoolean encrypted_features;
+        for (double val : features) {
+            int32_t clear_int = static_cast<int32_t>(val);
+            encrypted_features.ct.push_back(
+                _context.Encrypt(_sk, clear_int, SMALL_DIM, _plaintext_modulus)
+            );
+        }
         return encrypted_features;
     }
 
-    OpaqueCtxtOpenFHEBoolean predict(const OpaqueCtxtOpenFHEBoolean& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+    OpaqueCtxtOpenFHEBoolean predict(const OpaqueCtxtArrayOpenFHEBoolean& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
         OpaqueCtxtOpenFHEBoolean encrypted_result;
-        // Implement prediction logic for OpenFHE Boolean
+        encrypted_result.ct = _server->predict(encrypted_features.ct);
         return encrypted_result;
     }
 
     std::vector<double> decrypt(const OpaqueCtxtOpenFHEBoolean& encrypted_result, size_t num_classes) {
+        int class_id = 0;
+
+        lbcrypto::LWEPlaintext decrypted_bit;
+        _context.Decrypt(_sk, encrypted_result.ct, &decrypted_bit, _boolean_modulus);
+        class_id = decrypted_bit;
+
         std::vector<double> result(num_classes, 0.0);
-        // Implement decryption logic for OpenFHE Boolean
+        if (class_id >= 0 && class_id < static_cast<int>(num_classes)) {
+            result[class_id] = 1.0;
+        }
         return result;
     }
+
 private:
+    lbcrypto::BinFHEContext _context;
+    lbcrypto::LWEPrivateKey _sk;
     std::unique_ptr<DecisionTreeOpenFHEBoolean> _server;
+    int _bit_size;
+    uint32_t _plaintext_modulus;
+    uint32_t _boolean_modulus;
+
+    lbcrypto::LWECiphertext encrypt_integer(int value) {
+        lbcrypto::LWECiphertext output;
+        output = _context.Encrypt(_sk, value, SMALL_DIM, _plaintext_modulus);
+        return output;
+    }
 };
 
 } // namespace ccc

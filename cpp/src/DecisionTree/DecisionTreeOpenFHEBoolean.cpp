@@ -15,7 +15,7 @@ DecisionTreeOpenFHEBoolean::DecisionTreeOpenFHEBoolean(
 {
 }
 
-std::vector<lbcrypto::LWECiphertext> DecisionTreeOpenFHEBoolean::predict(
+lbcrypto::LWECiphertext DecisionTreeOpenFHEBoolean::predict(
     const std::vector<lbcrypto::LWECiphertext>& encrypted_features)
 {
     if (_tree_nodes.empty()) {
@@ -27,12 +27,12 @@ std::vector<lbcrypto::LWECiphertext> DecisionTreeOpenFHEBoolean::predict(
     return evaluate_subtree(0, encrypted_features);
 }
 
-std::vector<lbcrypto::LWECiphertext> DecisionTreeOpenFHEBoolean::evaluate_subtree(
+lbcrypto::LWECiphertext DecisionTreeOpenFHEBoolean::evaluate_subtree(
     int node_idx,
     const std::vector<lbcrypto::LWECiphertext>& encrypted_features)
 {
     const auto& node = _tree_nodes[node_idx];
-    const uint32_t p = 16;
+    const uint32_t p = 256;
 
     if (node.type == OpenFHENodeType::LEAF) {
         return node.leaf_index;
@@ -64,16 +64,12 @@ std::vector<lbcrypto::LWECiphertext> DecisionTreeOpenFHEBoolean::evaluate_subtre
     }
     // 3. Now that condition_bit is safely stored on the local stack frame, 
     // it is completely safe to recurse deeper and let child nodes overwrite g_lut_threshold.
-    std::vector<lbcrypto::LWECiphertext> left_result = evaluate_subtree(node.left_child, encrypted_features);
-    std::vector<lbcrypto::LWECiphertext> right_result = evaluate_subtree(node.right_child, encrypted_features);
+    lbcrypto::LWECiphertext left_result = evaluate_subtree(node.left_child, encrypted_features);
+    lbcrypto::LWECiphertext right_result = evaluate_subtree(node.right_child, encrypted_features);
 
     // 4. Run the final MUX combination step
-    std::vector<lbcrypto::LWECiphertext> output(left_result.size());
-    for (int i = 0; i < left_result.size(); ++i) {
-        std::vector<lbcrypto::LWECiphertext> mux_inputs = {left_result[i], right_result[i], condition_bit};
-        output[i] = _context.EvalBinGate(lbcrypto::CMUX, mux_inputs);
-    }
-    return output;
+    std::vector<lbcrypto::LWECiphertext> mux_inputs = {left_result, right_result, condition_bit};
+    return _context.EvalBinGate(lbcrypto::CMUX, mux_inputs);
 }
 
 } // namespace ccc

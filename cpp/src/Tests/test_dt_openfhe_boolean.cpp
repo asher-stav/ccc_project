@@ -17,9 +17,9 @@ int main() {
     std::cout << "Generating Secret Keys and Bootstrapping Keys (PBS-LUT Engine)..." << endl;
     auto sk = context.KeyGen();
     context.BTKeyGen(sk); 
-    const auto plaintext_modulus = 16;
+    const auto plaintext_modulus = 256;
     const auto boolean_modulus = 2;
-
+    std::cout << "Max Supported LUT p: " << context.GetMaxPlaintextSpace() << std::endl;
     std::vector<lbcrypto::LWECiphertext> encryptions_of_0;
     std::vector<lbcrypto::LWECiphertext> encryptions_of_1;
     for (int i = 0; i < 4; ++i) {
@@ -28,21 +28,21 @@ int main() {
     }
     // Construct Depth 2 Tree manually matching your structural test block layout
     // structure:
-    //         (Node 0) F0 > 10
+    //         (Node 0) F0 > 100
     //         /                 \
-    //   (Node 1) F1 == 5     (Node 2) F1 == 2
+    //   (Node 1) F1 == 50     (Node 2) F1 == 20
     //      /       \           /       \
     //  (Node 3)  (Node 4)   (Node 5)  (Node 6)
     //   [0,0]     [0,1]     [1,0]     [1,1]
     //    0         1          0         1
     vector<OpenFHETreeNode> tree1 = {
-        OpenFHETreeNode::GreaterThan(0, 10, 1, 2), // Root (Node 0)
-        OpenFHETreeNode::EqualTo(1, 5, 3, 4),       // Left child branch (Node 1)
-        OpenFHETreeNode::EqualTo(1, 2, 5, 6),      // Right child branch (Node 2)
-        OpenFHETreeNode::Leaf({encryptions_of_0[0]}),                      // Node 3
-        OpenFHETreeNode::Leaf({encryptions_of_1[0]}),                      // Node 4
-        OpenFHETreeNode::Leaf({encryptions_of_0[3]}),                      // Node 5
-        OpenFHETreeNode::Leaf({encryptions_of_1[2]})                       // Node 6
+        OpenFHETreeNode::GreaterThan(0, 100, 1, 2), // Root (Node 0)
+        OpenFHETreeNode::EqualTo(1, 50, 3, 4),       // Left child branch (Node 1)
+        OpenFHETreeNode::EqualTo(1, 20, 5, 6),      // Right child branch (Node 2)
+        OpenFHETreeNode::Leaf(encryptions_of_0[0]),                      // Node 3
+        OpenFHETreeNode::Leaf(encryptions_of_1[0]),                      // Node 4
+        OpenFHETreeNode::Leaf(encryptions_of_0[3]),                      // Node 5
+        OpenFHETreeNode::Leaf(encryptions_of_1[2])                       // Node 6
     };
 
     DecisionTreeOpenFHEBoolean server(context, tree1);
@@ -51,10 +51,10 @@ int main() {
     // NEW TEST SCENARIO
     // =========================================================================
     vector<vector<double>> test_inputs = {
-        {7, 2},   // Expected to go left at Node 0, then right at Node 1 -> Leaf 0
-        {12, 5},  // Expected to go right at Node 0, then left at Node 2 -> Leaf 1
-        {8, 5},   // Expected to go left at Node 0, then left at Node 1 -> Leaf 0
-        {15, 2}   // Expected to go right at Node 0, then right at Node 2 -> Leaf 1
+        {70, 20},   // Expected to go left at Node 0, then right at Node 1 -> Leaf 0
+        {120, 50},  // Expected to go right at Node 0, then left at Node 2 -> Leaf 1
+        {80, 50},   // Expected to go left at Node 0, then left at Node 1 -> Leaf 0
+        {150, 20}   // Expected to go right at Node 0, then right at Node 2 -> Leaf 1
     };
     vector<int32_t> expected_leaf_indices = {0, 0, 1, 1};
 
@@ -67,18 +67,12 @@ int main() {
             int32_t clear_int = static_cast<int32_t>(val);
             encrypted_features.push_back(context.Encrypt(sk, clear_int, SMALL_DIM, boolean_modulus));
         }
-
-        std::vector<lbcrypto::LWECiphertext> result_ct = server.predict(encrypted_features);
-
+        lbcrypto::LWECiphertext result_ct = server.predict(encrypted_features);
         int power = 1;
         auto decrypted_result = 0;
-        for (int i = result_ct.size() - 1; i >= 0; --i) {
-            lbcrypto::LWEPlaintext decrypted_val;
-            context.Decrypt(sk, result_ct[i], &decrypted_val, boolean_modulus);
-            decrypted_result += decrypted_val * power;
-            power *= 2;
-        }
-
+        lbcrypto::LWEPlaintext decrypted_plaintext;
+        context.Decrypt(sk, result_ct, &decrypted_plaintext, boolean_modulus);
+        decrypted_result = decrypted_plaintext;
 
         if (decrypted_result == expected_leaf_index) {
             std::cout << "\n[SUCCESS] Left-branch tracking verification passed cleanly!" << endl;
