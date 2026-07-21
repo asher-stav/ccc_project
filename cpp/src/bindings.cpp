@@ -268,13 +268,18 @@ private:
 
 class DTHelibBooleanWrapper {
 public:
-    DTHelibBooleanWrapper(const std::vector<TreeNode>& tree_nodes) {
-        long m = 21845; // Must be coprime to p=2
+    DTHelibBooleanWrapper(const std::vector<TreeNode>& tree_nodes, long num_bits = 20) {
+        long _num_bits = num_bits;
+        long k = 128;
+        long tree_depth = log2(tree_nodes.size()); // Rough estimate based on number of nodes
         long p = 2;
         long r = 1;
-        long bits = 300;
         long c = 2;
-        
+
+        long d_total = std::ceil(std::log2(_num_bits)) + 1 + tree_depth; 
+        long bits = 100 + d_total * 40; // noise handler - 40 bits per each multiplication, and 100 more to be safe
+        long m = helib::FindM(k, bits, c, p, 1, 0, 0, true);
+
         _context.reset(
             helib::ContextBuilder<helib::BGV>()
             .m(m)
@@ -290,17 +295,16 @@ public:
         helib::addSome1DMatrices(*_secret_key);
         _public_key = std::make_unique<helib::PubKey>(*_secret_key);
         
-        _server = std::make_unique<DecisionTreeHelibBoolean>(*_context, tree_nodes);
+        _server = std::make_unique<DecisionTreeHelibBoolean>(*_context, tree_nodes, _num_bits);
     }
 
     OpaqueCtxt2DArrayHelib encrypt(const std::vector<double>& features) {
         OpaqueCtxt2DArrayHelib encrypted_features_bits;
-        int num_bits = 8;
         
         for (double val : features) {
             long int_val = static_cast<long>(val);
             std::vector<helib::Ctxt> feature_bits;
-            for (int i = 0; i < num_bits; ++i) {
+            for (int i = 0; i < _num_bits; ++i) {
                 long bit_val = (int_val >> i) & 1;
                 std::vector<long> vec(_context->getEA().size(), bit_val);
                 helib::Ptxt<helib::BGV> pt(*_context, vec);
@@ -334,12 +338,13 @@ private:
     std::unique_ptr<helib::SecKey> _secret_key;
     std::unique_ptr<helib::PubKey> _public_key;
     std::unique_ptr<DecisionTreeHelibBoolean> _server;
+    long _num_bits;
 };
 
 class DTTFHEWrapper {
 public:
-    DTTFHEWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 8) {
-        _backend = std::make_shared<tfhe::TFHEBackend>(110);
+    DTTFHEWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 20) {
+        _backend = std::make_shared<tfhe::TFHEBackend>(128);
         _server = std::make_unique<DecisionTreeTFHE>(_backend, tree_nodes, bit_size);
         _bit_size = bit_size;
     }

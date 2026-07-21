@@ -57,7 +57,7 @@ void run_test(const string& test_name, const vector<double>& input,
 
     // 2. Run the Homomorphic Encryption Server
     vector<vector<helib::Ctxt>> encrypted_input_bits;
-    int num_bits = 8;
+    int num_bits = 20;
     for (double val : input) {
         long int_val = static_cast<long>(val);
         vector<helib::Ctxt> feature_bits;
@@ -108,11 +108,18 @@ int main() {
     cout << "Setting up HElib parameters for Decision Tree (BGV Mode)..." << endl;
     
     // 1. Setup HElib parameters for BGV
-    long m = 21845; // Must be coprime to p=2
+    long m;
+    long num_bits = 20;
+    long k = 128; // Security parameter
+    long tree_depth = 4; // For the second test suite
     long p = 2;
     long r = 1;
-    long bits = 300; 
+    long bits; 
     long c = 2;
+
+    int d_total = std::ceil(std::log2(num_bits)) + 1 + tree_depth;
+    bits = 120 + d_total * 35; // Rough estimate for bits based on depth and number of bits
+    m = helib::FindM(k, bits, c, p, 1, 0, 0, true);
     
     helib::Context context = helib::ContextBuilder<helib::BGV>()
         .m(m)
@@ -137,9 +144,9 @@ int main() {
 
     // We will test with numbers up to 255. 
     vector<TreeNode> tree1 = {
-        TreeNode::GreaterThan(0, 100.0, 1, 2),
-        TreeNode::EqualTo(1, 50.0, 3, 4),
-        TreeNode::EqualTo(1, 200.0, 5, 6),
+        TreeNode::GreaterThan(0, 10000.0, 1, 2),
+        TreeNode::EqualTo(1, 5000.0, 3, 4),
+        TreeNode::EqualTo(1, 20000.0, 5, 6),
         TreeNode::Leaf(0),
         TreeNode::Leaf(1),
         TreeNode::Leaf(2),
@@ -151,11 +158,11 @@ int main() {
         leaf_classes1[i][i] = 1.0; // One-hot encoding
     }
 
-    DecisionTreeHelibBoolean server1(context, tree1);
+    DecisionTreeHelibBoolean server1(context, tree1, num_bits);
 
-    run_test("Right Branch, Right Sub-branch", {150.0, 200.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
-    run_test("Left Branch, Left Sub-branch", {80.0, 50.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
-    run_test("Right Branch, Left Sub-branch (Not Equal)", {150.0, 120.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Right Branch, Right Sub-branch", {15000.0, 20000.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Left Branch, Left Sub-branch", {8000.0, 5000.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Right Branch, Left Sub-branch (Not Equal)", {15000.0, 12000.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
 
 
     // ==========================================
@@ -168,9 +175,9 @@ int main() {
     vector<TreeNode> tree2(31);
     for (int i = 0; i < 15; ++i) {
         if (i % 2 == 0) {
-            tree2[i] = TreeNode::GreaterThan(i % 2, 10.0 * (i+1), 2*i + 1, 2*i + 2);
+            tree2[i] = TreeNode::GreaterThan(i % 2, 1000.0 * (i+1), 2*i + 1, 2*i + 2);
         } else {
-            tree2[i] = TreeNode::EqualTo(i % 2, 20.0 * (i+1), 2*i + 1, 2*i + 2);
+            tree2[i] = TreeNode::EqualTo(i % 2, 2000.0 * (i+1), 2*i + 1, 2*i + 2);
         }
     }
     for (int i = 15; i < 31; ++i) {
@@ -182,10 +189,10 @@ int main() {
         leaf_classes2[i][i] = 1.0; // One-hot encoding
     }
 
-    DecisionTreeHelibBoolean server2(context, tree2);
+    DecisionTreeHelibBoolean server2(context, tree2, num_bits);
 
-    run_test("Depth 4 - Path 1", {250.0, 250.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
-    run_test("Depth 4 - Path 2", {5.0, 150.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
+    run_test("Depth 4 - Path 1", {25000.0, 25000.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
+    run_test("Depth 4 - Path 2", {5000.0, 15000.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
     run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
 
     return 0;

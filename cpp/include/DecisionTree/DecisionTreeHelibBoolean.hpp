@@ -8,7 +8,8 @@ namespace ccc {
 
 class DecisionTreeHelibBoolean {
 public:
-    DecisionTreeHelibBoolean(const helib::Context& context, const std::vector<TreeNode>& tree_nodes);
+    DecisionTreeHelibBoolean(const helib::Context& context, const std::vector<TreeNode>& tree_nodes, long num_bits = 20)
+        : _context(context), _tree_nodes(tree_nodes), _num_bits(num_bits) {};
 
     helib::Ctxt predict(
         const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits, 
@@ -17,7 +18,7 @@ public:
 private:
     const helib::Context& _context;
     std::vector<TreeNode> _tree_nodes;
-
+    long _num_bits;
     helib::Ctxt eval_greater_than(const std::vector<helib::Ctxt>& feature_bits, double threshold);
     helib::Ctxt eval_equal_to(const std::vector<helib::Ctxt>& feature_bits, double target);
     
