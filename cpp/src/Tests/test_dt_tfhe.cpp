@@ -47,13 +47,13 @@ void run_test(const string& test_name, const vector<TreeNode>& tree, const vecto
     int expected_class = std::distance(leaf_probs.begin(), max_it);
 
     // Run Homomorphic Encryption Server
-    DecisionTreeTFHE server(backend, tree, 8); // 8 bits
+    DecisionTreeTFHE server(backend, tree, 20); // 20 bits
 
     // Client Encrypts Features
     vector<ccc::tfhe::EncBitsPtr> encrypted_features;
     for(double val : input) {
         long int_val = static_cast<long>(val);
-        encrypted_features.push_back(backend->encrypt_integer(int_val, 8));
+        encrypted_features.push_back(backend->encrypt_integer(int_val, 20));
     }
 
     // Server Evaluation
@@ -76,7 +76,7 @@ void run_test(const string& test_name, const vector<TreeNode>& tree, const vecto
 int main() {
     try {
         cout << "Initializing TFHE Backend..." << endl;
-        auto backend = std::make_shared<ccc::tfhe::TFHEBackend>(110);
+        auto backend = std::make_shared<ccc::tfhe::TFHEBackend>(128);
         
         vector<vector<double>> leaf_classes = {
             {1.0, 0.0, 0.0, 0.0}, // class 0
@@ -86,25 +86,25 @@ int main() {
         };
 
         // Simple Tree setup:
-        //        feat0 >= 10 (Node 0)
+        //        feat0 >= 1000000 (Node 0)
         //          /      \
-        //    feat1 == 5    Leaf 0
+        //    feat1 == 500000    Leaf 0
         //   (Node 1)       (Node 2)
         //    /     \
         // Leaf 1   Leaf 2
         //(Node 3)  (Node 4)
 
         vector<TreeNode> tree = {
-            TreeNode::GreaterThan(0, 10.0, 1, 2),
-            TreeNode::EqualTo(1, 5.0, 3, 4),
-            TreeNode::Leaf(0), // True for feat0 >= 10
-            TreeNode::Leaf(1), // False for feat1 == 5
-            TreeNode::Leaf(2)  // True for feat1 == 5
+            TreeNode::GreaterThan(0, 1000000.0, 1, 2),
+            TreeNode::EqualTo(1, 500000.0, 3, 4),
+            TreeNode::Leaf(0), // True for feat0 >= 1000000
+            TreeNode::Leaf(1), // False for feat1 == 500000
+            TreeNode::Leaf(2)  // True for feat1 == 500000
         };
         
-        run_test("Path to Leaf 0 (Right branch at root)", tree, {15.0, 0.0}, backend, leaf_classes);
-        run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {5.0, 0.0}, backend, leaf_classes);
-        run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {5.0, 5.0}, backend, leaf_classes);
+        run_test("Path to Leaf 0 (Right branch at root)", tree, {1000001.0, 0.0}, backend, leaf_classes);
+        run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {500000.0, 0.0}, backend, leaf_classes);
+        run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {500000.0, 500000.0}, backend, leaf_classes);
 
     } catch (const exception& e) {
         cerr << "Exception caught: " << e.what() << endl;
