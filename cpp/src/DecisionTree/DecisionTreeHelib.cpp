@@ -7,57 +7,59 @@ namespace ccc {
 DecisionTreeHelib::DecisionTreeHelib(const helib::Context& context, const std::vector<TreeNode>& tree_nodes)
     : _context(context), _tree_nodes(tree_nodes)
 {
+    if (_tree_nodes.empty()) {
+        throw std::invalid_argument("Tree is empty");
+    }
+}
+
+helib::Ctxt DecisionTreeHelib::predict(const std::vector<helib::Ctxt>& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {    
+    return evaluate_subtree(0, encrypted_features, std::nullopt, leaf_classes);
 }
 
 helib::Ctxt DecisionTreeHelib::eval_greater_than(const helib::Ctxt& feature, double threshold) {
+    long eaSize = _context.getEA().size();
     helib::Ctxt z = feature;
     
     // z = feature - threshold
-    std::vector<std::complex<double>> vec_thresh(_context.getEA().size(), threshold);
+    std::vector<std::complex<double>> vec_thresh(eaSize, threshold);
     helib::Ptxt<helib::CKKS> ptxt_thresh(_context, vec_thresh);
     z -= ptxt_thresh;
     
-    // Iterative Polynomial Composition: f(z) = 1.5*z - 0.5*z^3
-    // We use N = 1 iterations to match SEAL and fit depth
-    int iterations = 1;
-    for (int i = 0; i < iterations; ++i) {
-        helib::Ctxt z_cubed = z;
-        z_cubed.multiplyBy(z); // z^2
-        z_cubed.multiplyBy(z); // z^3
-        
-        // 1.5 * z
-        helib::Ctxt term1 = z;
-        std::vector<std::complex<double>> vec_1_5(_context.getEA().size(), 1.5);
-        helib::Ptxt<helib::CKKS> ptxt_1_5(_context, vec_1_5);
-        term1 *= ptxt_1_5;
-        
-        // 0.5 * z^3
-        helib::Ctxt term2 = z_cubed;
-        std::vector<std::complex<double>> vec_0_5(_context.getEA().size(), 0.5);
-        helib::Ptxt<helib::CKKS> ptxt_0_5(_context, vec_0_5);
-        term2 *= ptxt_0_5;
-        
-        // z = 1.5*z - 0.5*z^3
-        z = term1;
-        z -= term2;
-    }
+    // Polynomial Composition: f(z) = 1.5*z - 0.5*z^3
+    helib::Ctxt z_cubed = z;
+    z_cubed.multiplyBy(z);
+    z_cubed.multiplyBy(z);
     
-    // p = 0.5 * z + 0.5
-    std::vector<std::complex<double>> vec_0_5_final(_context.getEA().size(), 0.5);
-    helib::Ptxt<helib::CKKS> ptxt_0_5_final(_context, vec_0_5_final);
+    // 0.75 * z
+    helib::Ctxt term1 = z;
+    std::vector<std::complex<double>> vec_0_75(eaSize, 0.75);
+    helib::Ptxt<helib::CKKS> ptxt_0_75(_context, vec_0_75);
+    term1 *= ptxt_0_75;
     
-    helib::Ctxt b = z;
-    b *= ptxt_0_5_final;
-    b += ptxt_0_5_final;
+    // 0.25 * z^3
+    helib::Ctxt term2 = z_cubed;
+    std::vector<std::complex<double>> vec_0_25(eaSize, 0.25);
+    helib::Ptxt<helib::CKKS> ptxt_0_25(_context, vec_0_25);
+    term2 *= ptxt_0_25;
+    
+    // z = 0.75*z - 0.25*z^3
+    z = term1;
+    z -= term2;
+    
+    // p = z + 0.5
+    std::vector<std::complex<double>> vec_0_5(eaSize, 0.5);
+    helib::Ptxt<helib::CKKS> ptxt_0_5(_context, vec_0_5);
+    z += ptxt_0_5;
 
-    return b;
+    return z;
 }
 
 helib::Ctxt DecisionTreeHelib::eval_equal_to(const helib::Ctxt& feature, double target) {
+    long eaSize = _context.getEA().size();
     helib::Ctxt z = feature;
     
     // z = feature - target
-    std::vector<std::complex<double>> vec_target(_context.getEA().size(), target);
+    std::vector<std::complex<double>> vec_target(eaSize, target);
     helib::Ptxt<helib::CKKS> ptxt_target(_context, vec_target);
     z -= ptxt_target;
     
@@ -66,7 +68,7 @@ helib::Ctxt DecisionTreeHelib::eval_equal_to(const helib::Ctxt& feature, double 
     z_sq.multiplyBy(z);
     
     // b = 1.0 - z_sq
-    std::vector<std::complex<double>> vec_1(_context.getEA().size(), 1.0);
+    std::vector<std::complex<double>> vec_1(eaSize, 1.0);
     helib::Ptxt<helib::CKKS> ptxt_1(_context, vec_1);
     
     helib::Ctxt b = z_sq;
@@ -102,7 +104,9 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
         return leaf_result;
     }
 
-    helib::Ctxt b = encrypted_features[0]; // dummy init, will be overwritten
+    // helib:Ctxt has no default constructor, so a temporary
+    // values is provided
+    helib::Ctxt b = encrypted_features[0]; 
     if (node.type == NodeType::GREATER_THAN) {
         b = eval_greater_than(encrypted_features[node.feature_index], node.threshold_or_target);
     } else {
@@ -111,23 +115,19 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
 
     helib::Ctxt prob_right = b;
     helib::Ctxt prob_left = b;
-
+    // calculate (1 - b)
     std::vector<std::complex<double>> vec_1(_context.getEA().size(), 1.0);
     helib::Ptxt<helib::CKKS> p_1(_context, vec_1);
+    helib::Ctxt not_b = b;
+    not_b.negate();
+    not_b += p_1;
 
     if (is_root) {
         prob_right = b;
-        
-        prob_left = b;
-        prob_left.negate();
-        prob_left += p_1;
+        prob_left = not_b;
     } else {
         prob_right = path_prob.value();
         prob_right.multiplyBy(b);
-
-        helib::Ctxt not_b = b;
-        not_b.negate();
-        not_b += p_1;
 
         prob_left = path_prob.value();
         prob_left.multiplyBy(not_b);
@@ -140,14 +140,6 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
     sum_result += right_result;
     
     return sum_result;
-}
-
-helib::Ctxt DecisionTreeHelib::predict(const std::vector<helib::Ctxt>& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
-    if (_tree_nodes.empty()) {
-        throw std::invalid_argument("Tree is empty");
-    }
-    
-    return evaluate_subtree(0, encrypted_features, std::nullopt, leaf_classes);
 }
 
 } // namespace ccc

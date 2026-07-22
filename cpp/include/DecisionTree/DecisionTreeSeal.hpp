@@ -15,7 +15,6 @@ public:
                      const seal::RelinKeys& relin_keys,
                      const std::vector<TreeNode>& tree_nodes);
 
-    // Performs prediction by evaluating all tree paths based on the encrypted features
     seal::Ciphertext predict(const std::vector<seal::Ciphertext>& encrypted_features, 
                              const std::vector<std::vector<double>>& leaf_classes);
 
