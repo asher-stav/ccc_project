@@ -269,7 +269,7 @@ private:
 class DTHelibBooleanWrapper {
 public:
     DTHelibBooleanWrapper(const std::vector<TreeNode>& tree_nodes, long num_bits = 20) {
-        long _num_bits = num_bits;
+        _num_bits = num_bits;
         long k = 128;
         long tree_depth = log2(tree_nodes.size()); // Rough estimate based on number of nodes
         long p = 2;
@@ -458,7 +458,7 @@ PYBIND11_MODULE(_cpp_real, m) {
              py::arg("num_classes"));
         
     py::class_<ccc::DTHelibBooleanWrapper>(m, "DTHelibBooleanWrapper")
-        .def(py::init<const std::vector<ccc::TreeNode>&>(), py::arg("tree_nodes"))
+        .def(py::init<const std::vector<ccc::TreeNode>&, int>(), py::arg("tree_nodes"), py::arg("num_bits") = 20)
         .def("encrypt", &ccc::DTHelibBooleanWrapper::encrypt, py::arg("features"))
         .def("predict",
              &ccc::DTHelibBooleanWrapper::predict,
@@ -470,7 +470,7 @@ PYBIND11_MODULE(_cpp_real, m) {
              py::arg("num_classes"));
 
     py::class_<ccc::DTTFHEWrapper>(m, "DTTFHEWrapper")
-        .def(py::init<const std::vector<ccc::TreeNode>&, int>(), py::arg("tree_nodes"), py::arg("bit_size") = 8)
+        .def(py::init<const std::vector<ccc::TreeNode>&, int>(), py::arg("tree_nodes"), py::arg("bit_size") = 20)
         .def("encrypt", &ccc::DTTFHEWrapper::encrypt, py::arg("features"))
         .def("predict",
              &ccc::DTTFHEWrapper::predict,
