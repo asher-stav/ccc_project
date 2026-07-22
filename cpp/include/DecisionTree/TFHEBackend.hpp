@@ -24,7 +24,7 @@ using EncBitsPtr = std::shared_ptr<TFHEEncryptedBits>;
 class TFHEBackend {
 public:
     // Initialize with a minimum security parameter (e.g., 110)
-    explicit TFHEBackend(int minimum_lambda = 110);
+    explicit TFHEBackend(int minimum_lambda = 128);
     ~TFHEBackend();
 
     // Core Cryptographic Operations
