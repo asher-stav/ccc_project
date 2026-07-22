@@ -8,12 +8,17 @@ DecisionTreeSeal::DecisionTreeSeal(const seal::EncryptionParameters& parms,
                                    const std::vector<TreeNode>& tree_nodes)
     : _galois_keys(galois_keys), _relin_keys(relin_keys), _tree_nodes(tree_nodes)
 {
+    if (_tree_nodes.empty()) {
+        throw std::invalid_argument("Tree is empty");
+    }
+
     _context = std::make_shared<seal::SEALContext>(parms);
     _evaluator = std::make_unique<seal::Evaluator>(*_context);
     _encoder = std::make_unique<seal::CKKSEncoder>(*_context);
 }
 
-void align_ciphertexts(seal::Ciphertext& a, seal::Ciphertext& b, std::shared_ptr<seal::SEALContext> context, seal::Evaluator& evaluator) {
+void align_ciphertexts(seal::Ciphertext& a, seal::Ciphertext& b, 
+                       std::shared_ptr<seal::SEALContext> context, seal::Evaluator& evaluator) {
     auto a_data = context->get_context_data(a.parms_id());
     auto b_data = context->get_context_data(b.parms_id());
     
@@ -25,24 +30,19 @@ void align_ciphertexts(seal::Ciphertext& a, seal::Ciphertext& b, std::shared_ptr
         evaluator.mod_switch_to_inplace(b, a.parms_id());
     }
     
-    // In CKKS, exact scale matching is strictly required before addition.
-    // Floating point math causes tiny divergences in scales, so we force them to match.
+    // In CKKS, exact scale matching is strictly required before addition
+    // Floating point math causes tiny divergences in scales, so we force them to match
     a.scale() = b.scale(); 
 }
 
-seal::Ciphertext DecisionTreeSeal::predict(const std::vector<seal::Ciphertext>& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
-    if (_tree_nodes.empty()) {
-        throw std::invalid_argument("Tree is empty");
-    }
-
-    seal::Plaintext p_1;
-    _encoder->encode(1.0, encrypted_features[0].parms_id(), encrypted_features[0].scale(), p_1);
-    
+seal::Ciphertext DecisionTreeSeal::predict(const std::vector<seal::Ciphertext>& encrypted_features, 
+                                           const std::vector<std::vector<double>>& leaf_classes) {
     seal::Ciphertext root_prob; 
     return evaluate_subtree(0, encrypted_features, root_prob, leaf_classes);
 }
 
-seal::Ciphertext DecisionTreeSeal::eval_greater_than(const seal::Ciphertext& feature, double threshold) {
+seal::Ciphertext DecisionTreeSeal::eval_greater_than(const seal::Ciphertext& feature, 
+                                                     double threshold) {
     // Chebyshev Approx-Minimax for sign(x) on [-1, 1]
     // S(z) = 0.5 + 0.75z - 0.25z^3
     seal::Ciphertext z;
@@ -117,10 +117,12 @@ seal::Ciphertext DecisionTreeSeal::eval_equal_to(const seal::Ciphertext& feature
     return b;
 }
 
-seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx, const std::vector<seal::Ciphertext>& encrypted_features, seal::Ciphertext path_prob, const std::vector<std::vector<double>>& leaf_classes) {
+seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx, 
+                                                    const std::vector<seal::Ciphertext>& encrypted_features, 
+                                                    seal::Ciphertext path_prob, 
+                                                    const std::vector<std::vector<double>>& leaf_classes) {
     const auto& node = _tree_nodes[node_idx];
 
-    // Is this the root node?
     bool is_root = (path_prob.size() == 0);
 
     if (node.type == NodeType::LEAF) {
@@ -146,26 +148,24 @@ seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx, const std::vec
 
     seal::Ciphertext prob_right;
     seal::Ciphertext prob_left;
+    
+    if (!is_root) {
+        align_ciphertexts(path_prob, b, _context, *_evaluator);
+    }
+    // calculate (1 - b)
+    seal::Ciphertext not_b;
+    seal::Plaintext p_1;
+    _encoder->encode(1.0, b.parms_id(), b.scale(), p_1);
+    _evaluator->negate(b, not_b);
+    _evaluator->add_plain_inplace(not_b, p_1);
 
     if (is_root) {
         prob_right = b;
-        
-        seal::Plaintext p_1;
-        _encoder->encode(1.0, b.parms_id(), b.scale(), p_1);
-        _evaluator->negate(b, prob_left);
-        _evaluator->add_plain_inplace(prob_left, p_1);
+        prob_left = not_b;
     } else {
-        align_ciphertexts(path_prob, b, _context, *_evaluator);
-        
         _evaluator->multiply(path_prob, b, prob_right);
         _evaluator->relinearize_inplace(prob_right, _relin_keys);
         _evaluator->rescale_to_next_inplace(prob_right);
-
-        seal::Ciphertext not_b;
-        seal::Plaintext p_1;
-        _encoder->encode(1.0, b.parms_id(), b.scale(), p_1);
-        _evaluator->negate(b, not_b);
-        _evaluator->add_plain_inplace(not_b, p_1);
 
         align_ciphertexts(path_prob, not_b, _context, *_evaluator);
         _evaluator->multiply(path_prob, not_b, prob_left);
