@@ -5,8 +5,7 @@
 namespace ccc {
 
 DecisionTreeHelib::DecisionTreeHelib(const helib::Context& context, const std::vector<TreeNode>& tree_nodes)
-    : _context(context), _tree_nodes(tree_nodes)
-{
+    : _context(context), _tree_nodes(tree_nodes) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }

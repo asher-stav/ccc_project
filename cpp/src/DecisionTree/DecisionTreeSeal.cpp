@@ -6,8 +6,7 @@ DecisionTreeSeal::DecisionTreeSeal(const seal::EncryptionParameters& parms,
                                    const seal::GaloisKeys& galois_keys,
                                    const seal::RelinKeys& relin_keys,
                                    const std::vector<TreeNode>& tree_nodes)
-    : _galois_keys(galois_keys), _relin_keys(relin_keys), _tree_nodes(tree_nodes)
-{
+    : _galois_keys(galois_keys), _relin_keys(relin_keys), _tree_nodes(tree_nodes) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
