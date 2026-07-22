@@ -3,10 +3,9 @@
 
 namespace ccc {
 
-DecisionTreeHelibBoolean::DecisionTreeHelibBoolean(const helib::Context& context, const std::vector<TreeNode>& tree_nodes)
-    : _context(context), _tree_nodes(tree_nodes)
-{
-}
+DecisionTreeHelibBoolean::DecisionTreeHelibBoolean(const helib::Context& context, 
+    const std::vector<TreeNode>& tree_nodes, long num_bits):
+    _context(context), _tree_nodes(tree_nodes), _num_bits(num_bits) {}
 
 helib::Ctxt DecisionTreeHelibBoolean::eval_greater_than(const std::vector<helib::Ctxt>& feature_bits, double threshold) {
     if (feature_bits.empty()) {
@@ -95,7 +94,7 @@ helib::Ctxt DecisionTreeHelibBoolean::evaluate_subtree(
     const auto& node = _tree_nodes[node_idx];
 
     if (node.type == NodeType::LEAF) {
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_index];
+        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
         // Convert double leaf values to long for BGV mod 2
         std::vector<long> long_leaf;
         for (double d : leaf_vector) {

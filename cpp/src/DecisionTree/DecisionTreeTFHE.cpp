@@ -14,7 +14,7 @@ tfhe::EncBitsPtr DecisionTreeTFHE::evaluate_subtree(int node_idx, const std::vec
     const auto& node = _tree_nodes[node_idx];
 
     if (node.type == NodeType::LEAF) {
-        const auto& leaf_probs = leaf_classes[node.leaf_index];
+        const auto& leaf_probs = leaf_classes[node.leaf_class];
         auto max_it = std::max_element(leaf_probs.begin(), leaf_probs.end());
         int class_id = std::distance(leaf_probs.begin(), max_it);
         

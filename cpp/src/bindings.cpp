@@ -394,7 +394,7 @@ PYBIND11_MODULE(_cpp_real, m) {
         .def_readwrite("type", &ccc::TreeNode::type)
         .def_readwrite("feature_index", &ccc::TreeNode::feature_index)
         .def_readwrite("threshold_or_target", &ccc::TreeNode::threshold_or_target)
-        .def_readwrite("leaf_index", &ccc::TreeNode::leaf_index)
+        .def_readwrite("leaf_class", &ccc::TreeNode::leaf_class)
         .def_readwrite("left_child", &ccc::TreeNode::left_child)
         .def_readwrite("right_child", &ccc::TreeNode::right_child)
         .def_static("Leaf", &ccc::TreeNode::Leaf)

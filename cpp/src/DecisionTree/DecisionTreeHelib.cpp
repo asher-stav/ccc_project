@@ -90,7 +90,7 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
             throw std::runtime_error("Root leaf node not fully supported without encryptor");
         }
         
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_index];
+        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
         std::vector<std::complex<double>> cplx_leaf(leaf_vector.begin(), leaf_vector.end());
         // Pad to slot count if needed
         cplx_leaf.resize(_context.getEA().size(), 0.0);

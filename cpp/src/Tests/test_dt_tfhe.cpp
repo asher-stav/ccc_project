@@ -12,7 +12,7 @@ using namespace std;
 int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<double>& features) {
     const auto& node = tree[node_idx];
     if (node.type == NodeType::LEAF) {
-        return node.leaf_index;
+        return node.leaf_class;
     }
     
     bool condition;

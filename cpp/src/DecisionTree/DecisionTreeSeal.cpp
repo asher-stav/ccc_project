@@ -130,7 +130,7 @@ seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx,
             throw std::runtime_error("Root leaf node not fully supported without encryptor");
         }
         
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_index];
+        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
         seal::Plaintext p_leaf;
         _encoder->encode(leaf_vector, path_prob.parms_id(), path_prob.scale(), p_leaf);
         seal::Ciphertext leaf_result;
