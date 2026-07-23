@@ -47,7 +47,7 @@ void run_test(const string& test_name, const vector<TreeNode>& tree, const vecto
     int expected_class = std::distance(leaf_probs.begin(), max_it);
 
     // Run Homomorphic Encryption Server
-    DecisionTreeTFHE server(backend, tree, 20); // 20 bits
+    DecisionTreeTFHE server(backend.get()->get_cloud_key(), tree, 20); // 20 bits
 
     // Client Encrypts Features
     vector<ccc::tfhe::EncBitsPtr> encrypted_features;
