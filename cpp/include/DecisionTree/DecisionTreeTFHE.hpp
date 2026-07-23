@@ -25,9 +25,13 @@ private:
 
     tfhe::EncBitsPtr make_const_int(int value) const;
 
-    tfhe::EncBitsPtr homomorphic_mux(const tfhe::EncBitsPtr& condition_bit, const tfhe::EncBitsPtr& true_val, const tfhe::EncBitsPtr& false_val);
-    tfhe::EncBitsPtr compare_greater_or_equal(const tfhe::EncBitsPtr& a, const tfhe::EncBitsPtr& b);
-    tfhe::EncBitsPtr compare_equal(const tfhe::EncBitsPtr& a, const tfhe::EncBitsPtr& b);
+    tfhe::EncBitsPtr homomorphic_mux(const tfhe::EncBitsPtr& condition_bit, 
+                                     const tfhe::EncBitsPtr& true_val, 
+                                     const tfhe::EncBitsPtr& false_val);
+    tfhe::EncBitsPtr compare_greater_or_equal(const tfhe::EncBitsPtr& a, 
+                                     const tfhe::EncBitsPtr& b);
+    tfhe::EncBitsPtr compare_equal(const tfhe::EncBitsPtr& a, 
+                                     const tfhe::EncBitsPtr& b);
 
     tfhe::EncBitsPtr evaluate_subtree(int node_idx, 
                                       const std::vector<tfhe::EncBitsPtr>& encrypted_features, 

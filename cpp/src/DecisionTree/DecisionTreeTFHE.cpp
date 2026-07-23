@@ -4,15 +4,11 @@
 
 namespace ccc {
 
-DecisionTreeTFHE::DecisionTreeTFHE(
-    const TFheGateBootstrappingCloudKeySet* cloud_key,
+DecisionTreeTFHE::DecisionTreeTFHE(const TFheGateBootstrappingCloudKeySet* cloud_key,
                                    const std::vector<TreeNode>& tree_nodes, 
                                    int bit_size)
-    : _cloud_key(cloud_key),
-      _params(_cloud_key ? _cloud_key->params : nullptr),
-      _tree_nodes(tree_nodes),
-      _bit_size(bit_size)
-{
+    : _cloud_key(cloud_key), _params(_cloud_key ? _cloud_key->params : nullptr),
+      _tree_nodes(tree_nodes), _bit_size(bit_size) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
@@ -27,8 +23,7 @@ tfhe::EncBitsPtr DecisionTreeTFHE::predict(const std::vector<tfhe::EncBitsPtr>& 
     return evaluate_subtree(0, encrypted_features, leaf_classes);
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::make_const_int(int value) const
-{
+tfhe::EncBitsPtr DecisionTreeTFHE::make_const_int(int value) const {
     auto result = std::make_shared<ccc::tfhe::TFHEEncryptedBits>(_bit_size);
     result->ciphertexts = new_gate_bootstrapping_ciphertext_array(_bit_size, _params);
 
@@ -41,7 +36,9 @@ tfhe::EncBitsPtr DecisionTreeTFHE::make_const_int(int value) const
     return result;
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::homomorphic_mux(const tfhe::EncBitsPtr &condition_bit, const tfhe::EncBitsPtr &true_val, const tfhe::EncBitsPtr &false_val) {
+tfhe::EncBitsPtr DecisionTreeTFHE::homomorphic_mux(const tfhe::EncBitsPtr &condition_bit, 
+                                                   const tfhe::EncBitsPtr &true_val, 
+                                                   const tfhe::EncBitsPtr &false_val) {
     auto result = std::make_shared<tfhe::TFHEEncryptedBits>(_bit_size);
     result->ciphertexts = new_gate_bootstrapping_ciphertext_array(_bit_size, _params);
     
@@ -56,7 +53,8 @@ tfhe::EncBitsPtr DecisionTreeTFHE::homomorphic_mux(const tfhe::EncBitsPtr &condi
     return result;
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::compare_greater_or_equal(const tfhe::EncBitsPtr &a, const tfhe::EncBitsPtr &b)
+tfhe::EncBitsPtr DecisionTreeTFHE::compare_greater_or_equal(const tfhe::EncBitsPtr &a, 
+                                                            const tfhe::EncBitsPtr &b)
 {    
     // The result needs 1 bit to store true or false
     auto result = std::make_shared<tfhe::TFHEEncryptedBits>(1);
@@ -90,7 +88,8 @@ tfhe::EncBitsPtr DecisionTreeTFHE::compare_greater_or_equal(const tfhe::EncBitsP
     return result;
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::compare_equal(const tfhe::EncBitsPtr &a, const tfhe::EncBitsPtr &b)
+tfhe::EncBitsPtr DecisionTreeTFHE::compare_equal(const tfhe::EncBitsPtr &a, 
+                                                 const tfhe::EncBitsPtr &b)
 {   
     // The result needs 1 bit to store true or false
     auto result = std::make_shared<tfhe::TFHEEncryptedBits>(1);

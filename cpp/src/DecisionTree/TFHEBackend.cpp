@@ -15,6 +15,7 @@ TFHEEncryptedBits::~TFHEEncryptedBits() {
     }
 }
 
+
 TFHEBackend::TFHEBackend(int minimum_lambda) {
     // Create backend parameters
     _params = new_default_gate_bootstrapping_parameters(minimum_lambda);
@@ -51,8 +52,7 @@ int32_t TFHEBackend::decrypt_integer(const EncBitsPtr& encrypted_bits) {
     return value;
 }
 
-const TFheGateBootstrappingCloudKeySet *TFHEBackend::get_cloud_key() const
-{
+const TFheGateBootstrappingCloudKeySet *TFHEBackend::get_cloud_key() const {
     return _cloud_key;
 }
 

@@ -346,7 +346,8 @@ public:
     DTTFHEWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 20) {
         int min_lambda = 128;
         _backend = std::make_shared<tfhe::TFHEBackend>(min_lambda);
-        _server = std::make_unique<DecisionTreeTFHE>(_backend->get_cloud_key(), tree_nodes, bit_size);
+        _server = std::make_unique<DecisionTreeTFHE>(_backend->get_cloud_key(), 
+                                                     tree_nodes, bit_size);
         _bit_size = bit_size;
     }
 
@@ -361,18 +362,21 @@ public:
         return encrypted_features;
     }
 
-    OpaqueEncBitsTFHE predict(const OpaqueEncBitsArrayTFHE& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {
+    OpaqueEncBitsTFHE predict(const OpaqueEncBitsArrayTFHE& encrypted_features, 
+                              const std::vector<std::vector<double>>& leaf_classes) {
         tfhe::EncBitsPtr res = _server->predict(encrypted_features.cts, leaf_classes);
         return OpaqueEncBitsTFHE{res};
     }
     
-    std::vector<double> decrypt(const OpaqueEncBitsTFHE& encrypted_result, size_t num_classes) {
+    std::vector<double> decrypt(const OpaqueEncBitsTFHE& encrypted_result, 
+                                size_t num_classes) {
         int32_t class_id = _backend->decrypt_integer(encrypted_result.ct);
         
         std::vector<double> result(num_classes, 0.0);
         if (class_id >= 0 && class_id < static_cast<int>(num_classes)) {
             result[class_id] = 1.0;
         }
+        
         return result;
     }
 
