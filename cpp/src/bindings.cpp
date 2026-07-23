@@ -345,17 +345,9 @@ class DTTFHEWrapper {
 public:
     DTTFHEWrapper(const std::vector<TreeNode>& tree_nodes, int bit_size = 20) {
         int min_lambda = 128;
-        _params = new_default_gate_bootstrapping_parameters(min_lambda);
-        _secret_key = new_random_gate_bootstrapping_secret_keyset(_params);
-        const TFheGateBootstrappingCloudKeySet* cloud_key = &_secret_key->cloud;
-
-        _server = std::make_unique<DecisionTreeTFHE>(cloud_key, tree_nodes, bit_size);
+        _backend = std::make_shared<tfhe::TFHEBackend>(min_lambda);
+        _server = std::make_unique<DecisionTreeTFHE>(_backend->get_cloud_key(), tree_nodes, bit_size);
         _bit_size = bit_size;
-    }
-
-    ~DTTFHEWrapper() {
-        delete_gate_bootstrapping_secret_keyset(_secret_key);
-        delete_gate_bootstrapping_parameters(_params);
     }
 
     OpaqueEncBitsArrayTFHE encrypt(const std::vector<double>& features) {
@@ -363,15 +355,7 @@ public:
         
         for (double val : features) {
             long int_val = static_cast<long>(val);
-
-            auto result = std::make_shared<tfhe::TFHEEncryptedBits>(_bit_size);
-            result->ciphertexts = new_gate_bootstrapping_ciphertext_array(_bit_size, _params);
-    
-            for (int i = 0; i < _bit_size; i++) {
-                int bit = (int_val >> i) & 1;
-                bootsSymEncrypt(&result->ciphertexts[i], bit, _secret_key);
-            }
-            encrypted_features.cts.push_back(result);
+            encrypted_features.cts.push_back(_backend->encrypt_integer(int_val, _bit_size));
         }
 
         return encrypted_features;
@@ -383,11 +367,7 @@ public:
     }
     
     std::vector<double> decrypt(const OpaqueEncBitsTFHE& encrypted_result, size_t num_classes) {
-        int32_t class_id = 0;
-        for (int i = 0; i < encrypted_result.ct->num_bits; i++) {
-            int bit = bootsSymDecrypt(&encrypted_result.ct->ciphertexts[i], _secret_key);
-            class_id |= (bit << i);
-        }
+        int32_t class_id = _backend->decrypt_integer(encrypted_result.ct);
         
         std::vector<double> result(num_classes, 0.0);
         if (class_id >= 0 && class_id < static_cast<int>(num_classes)) {
@@ -397,8 +377,7 @@ public:
     }
 
 private:
-    TFheGateBootstrappingParameterSet* _params;
-    TFheGateBootstrappingSecretKeySet* _secret_key;
+    std::shared_ptr<tfhe::TFHEBackend> _backend;
     std::unique_ptr<DecisionTreeTFHE> _server;
     int _bit_size;
 };
