@@ -23,23 +23,19 @@ using EncBitsPtr = std::shared_ptr<TFHEEncryptedBits>;
 
 class TFHEBackend {
 public:
-    // Initialize with a minimum security parameter (e.g., 110)
+    // Initialize with a minimum security parameter (e.g., 128)
     explicit TFHEBackend(int minimum_lambda = 128);
     ~TFHEBackend();
 
-    // Core Cryptographic Operations
     EncBitsPtr encrypt_integer(int32_t value, int bit_size);
     int32_t decrypt_integer(const EncBitsPtr& encrypted_bits);
 
-    // Gate Operations (Cloud execution)
-    EncBitsPtr homomorphic_mux(const EncBitsPtr& condition_bit, const EncBitsPtr& true_val, const EncBitsPtr& false_val);
-    EncBitsPtr compare_greater_or_equal(const EncBitsPtr& a, const EncBitsPtr& b);
-    EncBitsPtr compare_equal(const EncBitsPtr& a, const EncBitsPtr& b);
+    const TFheGateBootstrappingCloudKeySet* get_cloud_key() const;
 
 private:
-    TFheGateBootstrappingParameterSet* params_;
-    TFheGateBootstrappingSecretKeySet* secret_key_;
-    const TFheGateBootstrappingCloudKeySet* cloud_key_;
+    TFheGateBootstrappingParameterSet* _params;
+    TFheGateBootstrappingSecretKeySet* _secret_key;
+    const TFheGateBootstrappingCloudKeySet* _cloud_key;
 };
 
 } // namespace tfhe
