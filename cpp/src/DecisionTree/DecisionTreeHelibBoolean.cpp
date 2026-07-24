@@ -4,20 +4,21 @@
 namespace ccc {
 
 DecisionTreeHelibBoolean::DecisionTreeHelibBoolean(const helib::Context& context, 
-    const std::vector<TreeNode>& tree_nodes, long num_bits):
-    _context(context), _tree_nodes(tree_nodes), _num_bits(num_bits) {
+                                                   const std::vector<TreeNode>& tree_nodes, 
+                                                   int classes_num,
+                                                   long num_bits):
+    _context(context), _tree_nodes(tree_nodes), _classes_num(classes_num), _num_bits(num_bits) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
 }
 
-helib::Ctxt DecisionTreeHelibBoolean::predict(const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits, 
-    const std::vector<std::vector<double>>& leaf_classes) {
+helib::Ctxt DecisionTreeHelibBoolean::predict(const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits) {
     if (encrypted_features_bits.empty()) {
         throw std::invalid_argument("No features provided");
     }
     
-    return evaluate_subtree(0, encrypted_features_bits, leaf_classes);
+    return evaluate_subtree(0, encrypted_features_bits);
 }
 
 helib::Ctxt DecisionTreeHelibBoolean::eval_greater_than(const std::vector<helib::Ctxt>& feature_bits, double threshold) {
@@ -104,22 +105,17 @@ helib::Ctxt DecisionTreeHelibBoolean::eval_equal_to(const std::vector<helib::Ctx
 
 helib::Ctxt DecisionTreeHelibBoolean::evaluate_subtree(
     int node_idx, 
-    const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits, 
-    const std::vector<std::vector<double>>& leaf_classes)
+    const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits)
 {
     long eaSize = _context.getEA().size();
     const auto& node = _tree_nodes[node_idx];
 
     if (node.type == NodeType::LEAF) {
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
-        // Convert double leaf values to long for BGV mod 2
-        std::vector<long> long_leaf;
-        for (double d : leaf_vector) {
-            long_leaf.push_back(static_cast<long>(d));
-        }
-        long_leaf.resize(eaSize, 0);
+        std::vector<long> leaf_classes(_classes_num, 0);
+        leaf_classes[node.leaf_class] = 1;
+        leaf_classes.resize(eaSize, 0);
         
-        helib::Ptxt<helib::BGV> p_leaf(_context, long_leaf);
+        helib::Ptxt<helib::BGV> p_leaf(_context, leaf_classes);
         
         // Zero out a ciphertext and add the leaf plaintext
         // helib::Ctxt requires initialization, so a temporary value is provided
@@ -140,8 +136,8 @@ helib::Ctxt DecisionTreeHelibBoolean::evaluate_subtree(
         S = eval_equal_to(encrypted_features_bits[node.feature_index], node.threshold_or_target);
     }
 
-    helib::Ctxt left_result = evaluate_subtree(node.left_child, encrypted_features_bits, leaf_classes);
-    helib::Ctxt right_result = evaluate_subtree(node.right_child, encrypted_features_bits, leaf_classes);
+    helib::Ctxt left_result = evaluate_subtree(node.left_child, encrypted_features_bits);
+    helib::Ctxt right_result = evaluate_subtree(node.right_child, encrypted_features_bits);
 
     // MUX(S, left, right) in Mod 2 arithmetic:
     // S * (Right + Left) + Left

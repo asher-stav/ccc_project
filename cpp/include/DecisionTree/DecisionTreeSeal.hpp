@@ -13,10 +13,10 @@ public:
     DecisionTreeSeal(const seal::EncryptionParameters& parms, 
                      const seal::GaloisKeys& galois_keys,
                      const seal::RelinKeys& relin_keys,
-                     const std::vector<TreeNode>& tree_nodes);
+                     const std::vector<TreeNode>& tree_nodes,
+                     int classes_num);
 
-    seal::Ciphertext predict(const std::vector<seal::Ciphertext>& encrypted_features, 
-                             const std::vector<std::vector<double>>& leaf_classes);
+    seal::Ciphertext predict(const std::vector<seal::Ciphertext>& encrypted_features);
 
 private:
     std::shared_ptr<seal::SEALContext> _context;
@@ -25,6 +25,7 @@ private:
     std::vector<TreeNode> _tree_nodes;
     std::shared_ptr<seal::Evaluator> _evaluator;
     std::shared_ptr<seal::CKKSEncoder> _encoder;
+    int _classes_num;
 
     // Evaluates Chebyshev approximation of the sign function for x > threshold
     seal::Ciphertext eval_greater_than(const seal::Ciphertext& feature, double threshold);
@@ -34,8 +35,7 @@ private:
     
     seal::Ciphertext evaluate_subtree(int node_index, 
                                       const std::vector<seal::Ciphertext>& encrypted_features, 
-                                      seal::Ciphertext path_prob,
-                                      const std::vector<std::vector<double>>& leaf_classes);
+                                      seal::Ciphertext path_prob);
 };
 
 } // namespace ccc

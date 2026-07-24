@@ -43,7 +43,7 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
 void run_test(const string& test_name, const vector<double>& input, 
               DecisionTreeHelib& server, const vector<TreeNode>& tree, 
               const helib::Context& context, const helib::PubKey& public_key, const helib::SecKey& secret_key,
-              const vector<vector<double>>& leaf_classes) 
+              int num_classes) 
 {
     cout << "\n--------------------------------------------------" << endl;
     cout << "Running test: " << test_name << endl;
@@ -68,7 +68,7 @@ void run_test(const string& test_name, const vector<double>& input,
 
     helib::Ctxt result_ct = encrypted_input[0]; // dummy initialization
     try {
-        result_ct = server.predict(encrypted_input, leaf_classes);
+        result_ct = server.predict(encrypted_input);
     } catch (const std::exception& e) {
         cout << "[ERROR] Exception caught during prediction: " << e.what() << endl;
         return;
@@ -78,7 +78,6 @@ void run_test(const string& test_name, const vector<double>& input,
     secret_key.Decrypt(result_pt, result_ct);
 
     // Slice the decoded result to only show our classes
-    size_t num_classes = leaf_classes[0].size();
     vector<double> predicted_probs;
     for (size_t i = 0; i < num_classes; ++i) {
         predicted_probs.push_back(std::real(result_pt[i]));
@@ -136,16 +135,12 @@ int main() {
         TreeNode::Leaf(3)
     };
 
-    vector<vector<double>> leaf_classes1(4, vector<double>(4, 0.0));
-    for (int i = 0; i < 4; ++i) {
-        leaf_classes1[i][i] = 1.0; // One-hot encoding
-    }
-
-    DecisionTreeHelib server1(context, tree1);
+    int classes_num = 4;
+    DecisionTreeHelib server1(context, tree1, classes_num);
 
     // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will perfectly agree!
-    run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
-    run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, context, public_key, secret_key, leaf_classes1);
+    run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, classes_num);
+    run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, context, public_key, secret_key, classes_num);
 
 
     // ==========================================
@@ -167,16 +162,12 @@ int main() {
         tree2[i] = TreeNode::Leaf(i - 15);
     }
 
-    vector<vector<double>> leaf_classes2(16, vector<double>(16, 0.0));
-    for(int i = 0; i < 16; i++) {
-        leaf_classes2[i][i] = 1.0; // One-hot encoding
-    }
+    classes_num = 16;
+    DecisionTreeHelib server2(context, tree2, classes_num);
 
-    DecisionTreeHelib server2(context, tree2);
-
-    run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
-    run_test("Depth 4 - Path 2", {-1.0, 1.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
-    run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, leaf_classes2);
+    run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num);
+    run_test("Depth 4 - Path 2", {-1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num);
+    run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, classes_num);
 
     return 0;
 }

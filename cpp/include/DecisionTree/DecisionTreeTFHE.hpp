@@ -14,8 +14,7 @@ public:
                      const std::vector<TreeNode>& tree_nodes, 
                      int bit_size = 20);
 
-    tfhe::EncBitsPtr predict(const std::vector<tfhe::EncBitsPtr>& encrypted_features, 
-                             const std::vector<std::vector<double>>& leaf_classes);
+    tfhe::EncBitsPtr predict(const std::vector<tfhe::EncBitsPtr>& encrypted_features);
 
 private:
     const TFheGateBootstrappingCloudKeySet* _cloud_key;
@@ -34,8 +33,7 @@ private:
                                      const tfhe::EncBitsPtr& b);
 
     tfhe::EncBitsPtr evaluate_subtree(int node_idx, 
-                                      const std::vector<tfhe::EncBitsPtr>& encrypted_features, 
-                                      const std::vector<std::vector<double>>& leaf_classes);
+                                      const std::vector<tfhe::EncBitsPtr>& encrypted_features);
 };
 
 } // namespace ccc

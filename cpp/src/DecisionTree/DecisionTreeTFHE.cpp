@@ -14,13 +14,12 @@ DecisionTreeTFHE::DecisionTreeTFHE(const TFheGateBootstrappingCloudKeySet* cloud
     }
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::predict(const std::vector<tfhe::EncBitsPtr>& encrypted_features, 
-                                           const std::vector<std::vector<double>>& leaf_classes) {
+tfhe::EncBitsPtr DecisionTreeTFHE::predict(const std::vector<tfhe::EncBitsPtr>& encrypted_features) {
     if (encrypted_features.empty()) {
         throw std::invalid_argument("No features provided");
     }
     
-    return evaluate_subtree(0, encrypted_features, leaf_classes);
+    return evaluate_subtree(0, encrypted_features);
 }
 
 tfhe::EncBitsPtr DecisionTreeTFHE::make_const_int(int value) const {
@@ -122,17 +121,12 @@ tfhe::EncBitsPtr DecisionTreeTFHE::compare_equal(const tfhe::EncBitsPtr &a,
 }
 
 tfhe::EncBitsPtr DecisionTreeTFHE::evaluate_subtree(int node_idx,
-                                                    const std::vector<tfhe::EncBitsPtr> &encrypted_features,
-                                                    const std::vector<std::vector<double>> &leaf_classes)
+                                                    const std::vector<tfhe::EncBitsPtr> &encrypted_features)
 {
     const auto& node = _tree_nodes[node_idx];
 
     if (node.type == NodeType::LEAF) {
-        const auto& leaf_probs = leaf_classes[node.leaf_class];
-        auto max_it = std::max_element(leaf_probs.begin(), leaf_probs.end());
-        int class_id = std::distance(leaf_probs.begin(), max_it);
-        
-        return make_const_int(class_id);
+        return make_const_int(node.leaf_class);
     }
 
     tfhe::EncBitsPtr enc_threshold = make_const_int(static_cast<int32_t>(node.threshold_or_target));
@@ -145,8 +139,8 @@ tfhe::EncBitsPtr DecisionTreeTFHE::evaluate_subtree(int node_idx,
         condition_bit = compare_equal(enc_feature, enc_threshold);
     }
 
-    tfhe::EncBitsPtr left_result = evaluate_subtree(node.left_child, encrypted_features, leaf_classes);
-    tfhe::EncBitsPtr right_result = evaluate_subtree(node.right_child, encrypted_features, leaf_classes);
+    tfhe::EncBitsPtr left_result = evaluate_subtree(node.left_child, encrypted_features);
+    tfhe::EncBitsPtr right_result = evaluate_subtree(node.right_child, encrypted_features);
 
     return homomorphic_mux(condition_bit, right_result, left_result);
 }

@@ -57,7 +57,7 @@ void run_test(const string& test_name, const vector<TreeNode>& tree, const vecto
     }
 
     // Server Evaluation
-    auto encrypted_result = server.predict(encrypted_features, leaf_classes);
+    auto encrypted_result = server.predict(encrypted_features);
 
     // Client Decrypts result
     int32_t decrypted_class = backend->decrypt_integer(encrypted_result);

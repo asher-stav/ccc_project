@@ -5,8 +5,10 @@ namespace ccc {
 DecisionTreeSeal::DecisionTreeSeal(const seal::EncryptionParameters& parms, 
                                    const seal::GaloisKeys& galois_keys,
                                    const seal::RelinKeys& relin_keys,
-                                   const std::vector<TreeNode>& tree_nodes)
-    : _galois_keys(galois_keys), _relin_keys(relin_keys), _tree_nodes(tree_nodes) {
+                                   const std::vector<TreeNode>& tree_nodes,
+                                   int classes_num)
+    : _galois_keys(galois_keys), _relin_keys(relin_keys), 
+    _tree_nodes(tree_nodes), _classes_num(classes_num) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
@@ -34,10 +36,9 @@ void align_ciphertexts(seal::Ciphertext& a, seal::Ciphertext& b,
     a.scale() = b.scale(); 
 }
 
-seal::Ciphertext DecisionTreeSeal::predict(const std::vector<seal::Ciphertext>& encrypted_features, 
-                                           const std::vector<std::vector<double>>& leaf_classes) {
+seal::Ciphertext DecisionTreeSeal::predict(const std::vector<seal::Ciphertext>& encrypted_features) {
     seal::Ciphertext root_prob; 
-    return evaluate_subtree(0, encrypted_features, root_prob, leaf_classes);
+    return evaluate_subtree(0, encrypted_features, root_prob);
 }
 
 seal::Ciphertext DecisionTreeSeal::eval_greater_than(const seal::Ciphertext& feature, 
@@ -118,8 +119,7 @@ seal::Ciphertext DecisionTreeSeal::eval_equal_to(const seal::Ciphertext& feature
 
 seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx, 
                                                     const std::vector<seal::Ciphertext>& encrypted_features, 
-                                                    seal::Ciphertext path_prob, 
-                                                    const std::vector<std::vector<double>>& leaf_classes) {
+                                                    seal::Ciphertext path_prob) {
     const auto& node = _tree_nodes[node_idx];
 
     bool is_root = (path_prob.size() == 0);
@@ -129,7 +129,8 @@ seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx,
             throw std::runtime_error("Root leaf node not fully supported without encryptor");
         }
         
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
+        std::vector<double> leaf_vector(_classes_num, 0);
+        leaf_vector[node.leaf_class] = 1;
         seal::Plaintext p_leaf;
         _encoder->encode(leaf_vector, path_prob.parms_id(), path_prob.scale(), p_leaf);
         seal::Ciphertext leaf_result;
@@ -172,8 +173,8 @@ seal::Ciphertext DecisionTreeSeal::evaluate_subtree(int node_idx,
         _evaluator->rescale_to_next_inplace(prob_left);
     }
 
-    seal::Ciphertext left_result = evaluate_subtree(node.left_child, encrypted_features, prob_left, leaf_classes);
-    seal::Ciphertext right_result = evaluate_subtree(node.right_child, encrypted_features, prob_right, leaf_classes);
+    seal::Ciphertext left_result = evaluate_subtree(node.left_child, encrypted_features, prob_left);
+    seal::Ciphertext right_result = evaluate_subtree(node.right_child, encrypted_features, prob_right);
 
     align_ciphertexts(left_result, right_result, _context, *_evaluator);
     seal::Ciphertext sum_result;

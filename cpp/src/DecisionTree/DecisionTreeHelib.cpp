@@ -4,15 +4,17 @@
 
 namespace ccc {
 
-DecisionTreeHelib::DecisionTreeHelib(const helib::Context& context, const std::vector<TreeNode>& tree_nodes)
-    : _context(context), _tree_nodes(tree_nodes) {
+DecisionTreeHelib::DecisionTreeHelib(const helib::Context& context, 
+                                     const std::vector<TreeNode>& tree_nodes,
+                                     int classes_num)
+    : _context(context), _tree_nodes(tree_nodes), _classes_num(classes_num) {
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
 }
 
-helib::Ctxt DecisionTreeHelib::predict(const std::vector<helib::Ctxt>& encrypted_features, const std::vector<std::vector<double>>& leaf_classes) {    
-    return evaluate_subtree(0, encrypted_features, std::nullopt, leaf_classes);
+helib::Ctxt DecisionTreeHelib::predict(const std::vector<helib::Ctxt>& encrypted_features) {
+    return evaluate_subtree(0, encrypted_features, std::nullopt);
 }
 
 helib::Ctxt DecisionTreeHelib::eval_greater_than(const helib::Ctxt& feature, double threshold) {
@@ -80,9 +82,7 @@ helib::Ctxt DecisionTreeHelib::eval_equal_to(const helib::Ctxt& feature, double 
 helib::Ctxt DecisionTreeHelib::evaluate_subtree(
     int node_idx, 
     const std::vector<helib::Ctxt>& encrypted_features, 
-    std::optional<helib::Ctxt> path_prob, 
-    const std::vector<std::vector<double>>& leaf_classes)
-{
+    std::optional<helib::Ctxt> path_prob) {
     const auto& node = _tree_nodes[node_idx];
     bool is_root = !path_prob.has_value();
 
@@ -90,8 +90,9 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
         if (is_root) {
             throw std::runtime_error("Root leaf node not fully supported without encryptor");
         }
-        
-        std::vector<double> leaf_vector = leaf_classes[node.leaf_class];
+
+        std::vector<double> leaf_vector(_classes_num, 0);
+        leaf_vector[node.leaf_class] = 1;
         std::vector<std::complex<double>> cplx_leaf(leaf_vector.begin(), leaf_vector.end());
         // Pad to slot count if needed
         cplx_leaf.resize(_context.getEA().size(), 0.0);
@@ -132,8 +133,8 @@ helib::Ctxt DecisionTreeHelib::evaluate_subtree(
         prob_left.multiplyBy(not_b);
     }
 
-    helib::Ctxt left_result = evaluate_subtree(node.left_child, encrypted_features, prob_left, leaf_classes);
-    helib::Ctxt right_result = evaluate_subtree(node.right_child, encrypted_features, prob_right, leaf_classes);
+    helib::Ctxt left_result = evaluate_subtree(node.left_child, encrypted_features, prob_left);
+    helib::Ctxt right_result = evaluate_subtree(node.right_child, encrypted_features, prob_right);
 
     helib::Ctxt sum_result = left_result;
     sum_result += right_result;
