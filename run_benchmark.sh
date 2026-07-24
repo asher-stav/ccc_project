@@ -9,4 +9,5 @@ echo "=== Running Benchmark ==="
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
 cd "$DIR/python"
-python3 benchmark.py "$@"
+python3 benchmark_lr.py
+python3 benchmark_dt.py

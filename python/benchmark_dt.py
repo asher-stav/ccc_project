@@ -1,0 +1,238 @@
+import sys
+import os
+import time
+import logging
+import numpy as np
+
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.preprocessing import OrdinalEncoder
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+
+import utils
+
+DECISION_TREE_DATASET = "iamsouravbanerjee/heart-attack-prediction-dataset"
+DECISION_TREE_DATASET_FILE = "heart_attack_prediction_dataset.csv"
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[
+        logging.FileHandler("benchmark_dt.log"),
+        logging.StreamHandler()
+    ]
+)
+
+# Add build directory to the path so we can import _cpp_real module
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+build_dir = os.path.join(project_root, 'cpp', 'build')
+sys.path.append(build_dir)
+
+try:
+    import _cpp_real
+except ImportError as e:
+    logging.error(f"Could not import _cpp_real. Did you build it? Error: {e}")
+    sys.exit(1)
+
+
+def load_data():
+    logging.info('Loading decision tree dataset...')
+    df = utils.load_dataset(DECISION_TREE_DATASET, DECISION_TREE_DATASET_FILE)
+    logging.info('Loaded dataset successfully')
+
+    logging.info('Preprocessing dataset...')
+    df = df.drop('Patient ID', axis=1)
+    categorial_columns = ['Sex', 'Blood Pressure', 'Diet', 'Country',
+                          'Continent', 'Hemisphere']
+    
+    df[categorial_columns] = OrdinalEncoder().fit_transform(df[categorial_columns])
+    df = df.astype(float)
+    logging.info('Finished dataset preprocessing')
+
+    return df
+
+
+def benchmark_sklearn_dt(X_train, y_train, X_test, y_test, max_depth=None):
+    name = "DTSklearn"
+    logging.info(f"--- Benchmarking {name} ---")
+
+    start_init = time.perf_counter()
+    model = DecisionTreeClassifier(max_depth=max_depth, random_state=0)
+    end_init = time.perf_counter()
+    init_time = end_init - start_init
+    logging.info(f"{name} initialization time: {init_time:.4f} seconds")
+    
+    model.fit(X_train, y_train)
+
+    start_inf = time.perf_counter()
+    preds = model.predict(X_test)
+    end_inf = time.perf_counter()
+    avg_inf_time = (end_inf - start_inf) / len(X_test)
+    logging.info(f"{name} mean inference time: {avg_inf_time:.4f} seconds")
+
+    accuracy = accuracy_score(y_test, preds)
+    logging.info(f'{name} accuracy: {accuracy:.4f}')
+
+    results = {
+        "model": name,
+        "accuracy": accuracy,
+        "avg_encryption_time": None,
+        "init_time": init_time,
+        "avg_decryption_time": None,
+        "avg_inference_time": avg_inf_time
+    }
+
+    tree = model.tree_
+    nodes = []
+    
+    for i in range(tree.node_count):
+        # current node isn't a leaf
+        if tree.children_left[i] != tree.children_right[i]:
+            feat = int(tree.feature[i])
+            thresh = float(tree.threshold[i])
+            left = int(tree.children_left[i])
+            right = int(tree.children_right[i])
+            nodes.append(_cpp_real.TreeNode.GreaterThan(feat, thresh, left, right))
+        # current node is a leaf
+        else:
+            leaf_val = tree.value[i][0]
+            leaf_class = int(np.argmax(leaf_val))
+            nodes.append(_cpp_real.TreeNode.Leaf(leaf_class))
+    
+    logging.info(f"Finished {name} benchmarking")
+
+    return nodes, results
+
+
+def benchmark_model(name, init_func, encrypt_func, predict_func, 
+                    decrypt_func, X_test, y_test, kwargs_predict, kwargs_decrypt):
+    logging.info(f"--- Benchmarking {name} ---")
+    
+    start_init = time.perf_counter()
+    server = init_func()
+    end_init = time.perf_counter()
+    init_time = end_init - start_init
+    logging.info(f"{name} initialization time: {init_time:.4f} seconds")
+    
+    encryption_times = []
+    inference_times = []
+    decryption_times = []
+    preds = []
+
+    for q in X_test:
+        start_enc = time.perf_counter()
+        enc_q = encrypt_func(server, q)
+        end_enc = time.perf_counter()
+        encryption_times.append(end_enc - start_enc)
+        start_inf = time.perf_counter()
+        enc_res = predict_func(server, enc_q, **kwargs_predict)
+        end_inf = time.perf_counter()
+        inference_times.append(end_inf - start_inf)
+        
+        start_dec = time.perf_counter()
+        res = decrypt_func(server, enc_res, **kwargs_decrypt)
+        end_dec = time.perf_counter()
+        decryption_times.append(end_dec - start_dec)
+        
+        preds.append(np.argmax(res))
+        
+    avg_enc_time = np.mean(encryption_times)
+    avg_inf_time = np.mean(inference_times)
+    avg_dec_time = np.mean(decryption_times)
+    accuracy = accuracy_score(y_test, preds)
+
+    logging.info(f"{name} mean encryption time: {avg_enc_time:.4f} seconds")
+    logging.info(f"{name} mean inference time: {avg_inf_time:.4f} seconds")
+    logging.info(f"{name} mean decryption time: {avg_dec_time:.4f} seconds")
+    logging.info(f'{name} accuracy: {accuracy:.4f}')
+    
+    return {
+        "model": name,
+        "accuracy": accuracy,
+        "init_time": init_time,
+        "avg_encryption_time": avg_enc_time,
+        "avg_inference_time": avg_inf_time,
+        "avg_decryption_time": avg_dec_time
+    }
+
+
+def main():
+    df = load_data()
+
+    logging.info('Splitting dataset to train and test')
+    X, y = utils.get_X_y(df, 'Heart Attack Risk')
+    X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
+    logging.info(f"Train size: {len(X_train)} Test size: {len(X_test)}")
+
+    num_classes = len(y.unique())
+    max_depth = 2
+    dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, X_test, y_test, max_depth=max_depth)
+
+    X_test = X_test.values.tolist()
+    y_test = y_test.values.tolist()
+
+    leaf_classes = np.eye(num_classes).tolist()
+    results = [sklearn_results]
+    
+    # Benchmark SEAL Decision Tree
+    res = benchmark_model(
+        "DTSealWrapper",
+        init_func=lambda: _cpp_real.DTSealWrapper(dt_nodes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        X_test=X_test,
+        y_test=y_test,
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': num_classes}
+    )
+    results.append(res)
+    
+    # Benchmark HElib Decision Tree
+    res = benchmark_model(
+        "DTHelibWrapper",
+        init_func=lambda: _cpp_real.DTHelibWrapper(dt_nodes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        X_test=X_test,
+        y_test=y_test,
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': num_classes}
+    )
+    results.append(res)
+    
+    # Benchmark HElib (Boolean) Decision Tree
+    res = benchmark_model(
+        "DTHelibBooleanWrapper",
+        init_func=lambda: _cpp_real.DTHelibBooleanWrapper(dt_nodes),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        X_test=X_test,
+        y_test=y_test,
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': num_classes}
+    )
+    results.append(res)
+    
+    # Benchmark TFHE Decision Tree
+    res = benchmark_model(
+        "DTTFHEWrapper",
+        init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, 8),
+        encrypt_func=lambda server, q: server.encrypt(q),
+        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
+        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        X_test=X_test,
+        y_test=y_test,
+        kwargs_predict={'leaf_classes': leaf_classes},
+        kwargs_decrypt={'num_classes': num_classes}
+    )
+    results.append(res)
+    
+    results_path = utils.save_results(results, 'decision_tree.csv')
+    logging.info(f"Decision Tree benchmark complete. Results saved to {results_path} and benchmark_dt.log")
+    
+if __name__ == "__main__":
+    main()

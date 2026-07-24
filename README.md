@@ -69,17 +69,29 @@ The compiled Python module `_cpp_real.so` will be available in the `cpp/build/` 
 
 The project includes an extensive benchmarking suite to evaluate the initialization, encryption, inference, and decryption times of the different HE libraries.
 
-To run the benchmark suite with randomly generated dummy data:
+There are two separate benchmark suites: one for the linear regression models, and one for the decision tree models. Each benchmark first loads and preprocesses a task specific medical dataset to evaluate the models on.
+
+The linear regressions are evaluated on a medical cost prediction dataset which can be found at: [https://www.kaggle.com/datasets/hetmengar/medical-insurance-cost-prediction](https://www.kaggle.com/datasets/hetmengar/medical-insurance-cost-prediction).
+
+The decision trees are evaluated on a heart attack risk prediction dataset which can be found at: [https://www.kaggle.com/datasets/iamsouravbanerjee/heart-attack-prediction-dataset](https://www.kaggle.com/datasets/iamsouravbanerjee/heart-attack-prediction-dataset).
+
+
+
+To run the linear regression suite run:
 ```bash
-python3 python/benchmark.py
+cd python
+python3 benchmark_lr.py
 ```
 
-To run the benchmark with custom datasets (where the last column is the target class):
+To run the decision tree suite run:
 ```bash
-python3 python/benchmark.py --lr-data path/to/lr_data.csv --dt-data path/to/dt_data.csv
+cd python
+python3 benchmark_dt.py
 ```
 
-Results are printed to the console, logged to `benchmark_logs.txt`, and exported to `benchmark_results.xlsx`.
+The results are printed to the console and logged to `benchmark_lr.log` and `benchmark_dt.log`. The results will also be exported to `python/results/` with two CSV files: `linear_regression.csv` and `decision_tree.csv`.
+
+You can also run the tests using the `run_benchmark.sh` script. The script runs both linear regression and decision tree benchmarks.
 
 ## Running Tests
 
