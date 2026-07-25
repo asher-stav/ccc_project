@@ -280,7 +280,7 @@ public:
 
         long d_total = std::ceil(std::log2(_num_bits)) + 1 + tree_depth; 
         long bits = 100 + d_total * 40; // noise handler - 40 bits per each multiplication, and 100 more to be safe
-        long m = helib::FindM(k, bits, c, p, 1, 0, 0, true);
+        long m = helib::FindM(k, bits, c, p, 1, 0, 0);
 
         _context.reset(
             helib::ContextBuilder<helib::BGV>()
