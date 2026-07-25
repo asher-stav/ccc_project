@@ -14,27 +14,27 @@ except ImportError as e:
     pytest.skip(f"Could not import _cpp_real, skipping tests. Did you build it? Error: {e}", allow_module_level=True)
 
 def test_lr_seal():
-    server = _cpp_real.LRSealWrapper()
     features = [1.5, 2.5, 3.5, 4.5]
     weights = [0.1, 0.2, 0.3, 0.4]
     bias = 1.0
+    server = _cpp_real.LRSealWrapper(weights, bias)
     expected = 4.5
     
     enc_features = server.encrypt(features)
-    enc_result = server.predict(enc_features, weights, bias)
+    enc_result = server.predict(enc_features)
     result = server.decrypt(enc_result)
     assert len(result) > 0
     assert abs(result[0] - expected) < 0.001
 
 def test_lr_helib():
-    server = _cpp_real.LRHelibWrapper()
     features = [1.5, 2.5, 3.5, 4.5]
     weights = [0.1, 0.2, 0.3, 0.4]
     bias = 1.0
+    server = _cpp_real.LRHelibWrapper(weights, bias)
     expected = 4.5
     
     enc_features = server.encrypt(features)
-    enc_result = server.predict(enc_features, weights, bias)
+    enc_result = server.predict(enc_features)
     result = server.decrypt(enc_result)
     assert len(result) > 0
     assert abs(result[0] - expected) < 0.001

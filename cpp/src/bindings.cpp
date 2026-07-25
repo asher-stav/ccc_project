@@ -34,7 +34,7 @@ struct OpaqueEncBitsArrayTFHE { std::vector<tfhe::EncBitsPtr> cts; };
 
 class LRSealWrapper {
 public:
-    LRSealWrapper() {
+    LRSealWrapper(const std::vector<double>& weights, double bias) {
         seal::EncryptionParameters parms(seal::scheme_type::ckks);
         size_t poly_modulus_degree = 8192;
         parms.set_poly_modulus_degree(poly_modulus_degree);
@@ -50,7 +50,7 @@ public:
         _encryptor = std::make_unique<seal::Encryptor>(*_context, _public_key);
         _decryptor = std::make_unique<seal::Decryptor>(*_context, _secret_key);
         _encoder = std::make_unique<seal::CKKSEncoder>(*_context);
-        _server = std::make_unique<LinearRegressionSeal>(parms, _galois_keys);
+        _server = std::make_unique<LinearRegressionSeal>(parms, _galois_keys, weights, bias);
     }
 
     OpaqueCiphertextSeal encrypt(const std::vector<double>& features) {
@@ -62,10 +62,8 @@ public:
         return encrypted_features;
     }
 
-    OpaqueCiphertextSeal predict(const OpaqueCiphertextSeal& encrypted_features, const std::vector<double>& weights, double bias) {
-        OpaqueCiphertextSeal encrypted_result;
-        encrypted_result.ct = _server->predict(encrypted_features.ct, weights, bias);
-        return encrypted_result;
+    OpaqueCiphertextSeal predict(const OpaqueCiphertextSeal& encrypted_features) {
+        return { _server->predict(encrypted_features.ct) };
     }
     
     std::vector<double> decrypt(const OpaqueCiphertextSeal& encrypted_result) {
@@ -90,7 +88,7 @@ private:
 
 class LRHelibWrapper {
 public:
-    LRHelibWrapper() {
+    LRHelibWrapper(const std::vector<double>& weights, double bias) {
         long m = 16384; 
         long bits = 119;
         long c = 2;
@@ -110,7 +108,7 @@ public:
         helib::addSome1DMatrices(*_secret_key);
         _public_key = std::make_unique<helib::PubKey>(*_secret_key);
         
-        _server = std::make_unique<LinearRegressionHelib>(*_context);
+        _server = std::make_unique<LinearRegressionHelib>(*_context, weights, bias);
     }
 
     OpaqueCtxtHelib encrypt(const std::vector<double>& features) {
@@ -121,12 +119,11 @@ public:
         helib::Ptxt<helib::CKKS> ptxt_features(*_context, vec);
         helib::Ctxt ct(*_public_key);
         _public_key->Encrypt(ct, ptxt_features);
-        return OpaqueCtxtHelib{ct};
+        return OpaqueCtxtHelib{ ct };
     }
 
-    OpaqueCtxtHelib predict(const OpaqueCtxtHelib& encrypted_features, const std::vector<double>& weights, double bias) {
-        helib::Ctxt res = _server->predict(encrypted_features.ct, weights, bias);
-        return OpaqueCtxtHelib{res};
+    OpaqueCtxtHelib predict(const OpaqueCtxtHelib& encrypted_features) {
+        return OpaqueCtxtHelib{ _server->predict(encrypted_features.ct) };
     }
     
     std::vector<double> decrypt(const OpaqueCtxtHelib& encrypted_result) {
@@ -428,23 +425,15 @@ PYBIND11_MODULE(_cpp_real, m) {
 
     // Model Wrappers
     py::class_<ccc::LRSealWrapper>(m, "LRSealWrapper")
-        .def(py::init<>())
+        .def(py::init<const std::vector<double>&, double>(), py::arg("weights"), py::arg("bias"))
         .def("encrypt", &ccc::LRSealWrapper::encrypt, py::arg("features"))
-        .def("predict",
-             &ccc::LRSealWrapper::predict,
-             py::arg("encrypted_features"),
-             py::arg("weights"),
-             py::arg("bias"))
+        .def("predict", &ccc::LRSealWrapper::predict, py::arg("encrypted_features"))
         .def("decrypt", &ccc::LRSealWrapper::decrypt, py::arg("encrypted_result"));
 
     py::class_<ccc::LRHelibWrapper>(m, "LRHelibWrapper")
-        .def(py::init<>())
+        .def(py::init<const std::vector<double>&, double>(), py::arg("weights"), py::arg("bias"))
         .def("encrypt", &ccc::LRHelibWrapper::encrypt, py::arg("features"))
-        .def("predict",
-             &ccc::LRHelibWrapper::predict,
-             py::arg("encrypted_features"),
-             py::arg("weights"),
-             py::arg("bias"))
+        .def("predict", &ccc::LRHelibWrapper::predict, py::arg("encrypted_features"))
         .def("decrypt", &ccc::LRHelibWrapper::decrypt, py::arg("encrypted_result"));
 
     py::class_<ccc::DTSealWrapper>(m, "DTSealWrapper")
