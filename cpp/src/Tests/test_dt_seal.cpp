@@ -9,7 +9,7 @@ using namespace std;
 using namespace seal;
 using namespace ccc;
 
-// Helper to find index of maximum value in a vector
+// Finds index of max value in a vector
 int argmax(const vector<double>& vec) {
     auto max_it = max_element(vec.begin(), vec.end());
     return distance(vec.begin(), max_it);
@@ -32,10 +32,11 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
         condition = (abs(input[node.feature_index] - node.threshold_or_target) < 0.001);
     }
     
+    // if the condition is met, proceed right
     if (condition) {
-        return evaluate_hard_tree(node.right_child, tree, input); // True goes Right
+        return evaluate_hard_tree(node.right_child, tree, input);
     } else {
-        return evaluate_hard_tree(node.left_child, tree, input);  // False goes Left
+        return evaluate_hard_tree(node.left_child, tree, input);
     }
 }
 
@@ -52,10 +53,8 @@ void run_test(const string& test_name, const vector<double>& input,
     }
     cout << "]" << endl;
 
-    // 1. Calculate the true class using a standard C++ Hard Decision Tree
     int expected_hard_class = evaluate_hard_tree(0, tree, input);
 
-    // 2. Run the Homomorphic Encryption Server
     vector<Ciphertext> encrypted_input;
     for (double val : input) {
         Plaintext pt;
@@ -78,10 +77,10 @@ void run_test(const string& test_name, const vector<double>& input,
     vector<double> decoded_result;
     encoder.decode(result_pt, decoded_result);
 
-    // Slice the decoded result to only show our classes (since SEAL returns a large array of padded 0s)
+    // Slice decoded result to classes amount (since SEAL returns a large array of padded 0s)
     vector<double> predicted_probs(decoded_result.begin(), decoded_result.begin() + num_classes);
 
-    // Client-side Argmax
+    // The predicted class is the argmax of the decrypted vector
     int predicted_class = argmax(predicted_probs);
 
     cout << "Expected Class (Hard C++ Tree): " << expected_hard_class << endl;
@@ -138,7 +137,7 @@ int main() {
     int classes_num = 4;
     DecisionTreeSeal server1(parms, galois_keys, relin_keys, tree1, classes_num);
 
-    // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will perfectly agree!
+    // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will perfectly agree
     run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, encryptor, decryptor, encoder, scale, classes_num);
     run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, encryptor, decryptor, encoder, scale, classes_num);
 
@@ -165,7 +164,7 @@ int main() {
     classes_num = 16;
     DecisionTreeSeal server2(parms, galois_keys, relin_keys, tree2, classes_num);
 
-    // By passing perfectly scaled input boundaries (1.0, -1.0, 0.0), we prove the Soft HE Tree perfectly maps to the Hard C++ tree!
+    // By passing perfectly scaled input boundaries (1.0, -1.0, 0.0), the Soft HE Tree perfectly maps to the Hard C++ tree
     run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, encryptor, decryptor, encoder, scale, classes_num);
     run_test("Depth 4 - Path 2", {-1.0, 1.0}, server2, tree2, encryptor, decryptor, encoder, scale, classes_num);
     run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, encryptor, decryptor, encoder, scale, classes_num);

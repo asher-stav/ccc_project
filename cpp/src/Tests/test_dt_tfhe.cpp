@@ -21,11 +21,8 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
     } else {
         condition = features[node.feature_index] == node.threshold_or_target;
     }
-    
-    // GreaterThan True is right_child, False is left_child 
-    // Wait, let's look at DecisionTreeTFHE.cpp:
-    // homomorphic_mux(condition, right_result, left_result)
-    // So condition == True returns right_result
+
+    // if the condition is met, proceed right
     if (condition) {
         return evaluate_hard_tree(node.right_child, tree, features);
     } else {
@@ -34,38 +31,29 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
 }
 
 void run_test(const string& test_name, const vector<TreeNode>& tree, const vector<double>& input,
-              std::shared_ptr<ccc::tfhe::TFHEBackend> backend, const vector<vector<double>>& leaf_classes) 
+              std::shared_ptr<ccc::tfhe::TFHEBackend> backend) 
 {
     cout << "\n--------------------------------------------------" << endl;
     cout << "Running test: " << test_name << endl;
     
-    int expected_hard_leaf_idx = evaluate_hard_tree(0, tree, input);
+    int expected_hard_class = evaluate_hard_tree(0, tree, input);
     
-    // Find expected class from leaf_classes
-    const auto& leaf_probs = leaf_classes[expected_hard_leaf_idx];
-    auto max_it = std::max_element(leaf_probs.begin(), leaf_probs.end());
-    int expected_class = std::distance(leaf_probs.begin(), max_it);
+    DecisionTreeTFHE server(backend.get()->get_cloud_key(), tree, 20);
 
-    // Run Homomorphic Encryption Server
-    DecisionTreeTFHE server(backend.get()->get_cloud_key(), tree, 20); // 20 bits
-
-    // Client Encrypts Features
     vector<ccc::tfhe::EncBitsPtr> encrypted_features;
     for(double val : input) {
         long int_val = static_cast<long>(val);
         encrypted_features.push_back(backend->encrypt_integer(int_val, 20));
     }
 
-    // Server Evaluation
     auto encrypted_result = server.predict(encrypted_features);
 
-    // Client Decrypts result
     int32_t decrypted_class = backend->decrypt_integer(encrypted_result);
 
-    cout << "Expected Class: " << expected_class << endl;
+    cout << "Expected Class: " << expected_hard_class << endl;
     cout << "Decrypted Class: " << decrypted_class << endl;
 
-    if (decrypted_class == expected_class) {
+    if (decrypted_class == expected_hard_class) {
         cout << "[PASS] Test passed successfully." << endl;
     } else {
         cout << "[FAIL] Test failed!" << endl;
@@ -77,13 +65,6 @@ int main() {
     try {
         cout << "Initializing TFHE Backend..." << endl;
         auto backend = std::make_shared<ccc::tfhe::TFHEBackend>(128);
-        
-        vector<vector<double>> leaf_classes = {
-            {1.0, 0.0, 0.0, 0.0}, // class 0
-            {0.0, 1.0, 0.0, 0.0}, // class 1
-            {0.0, 0.0, 1.0, 0.0}, // class 2
-            {0.0, 0.0, 0.0, 1.0}  // class 3
-        };
 
         // Simple Tree setup:
         //        feat0 >= 1000000 (Node 0)
@@ -102,9 +83,9 @@ int main() {
             TreeNode::Leaf(2)  // True for feat1 == 500000
         };
         
-        run_test("Path to Leaf 0 (Right branch at root)", tree, {1000001.0, 0.0}, backend, leaf_classes);
-        run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {500000.0, 0.0}, backend, leaf_classes);
-        run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {500000.0, 500000.0}, backend, leaf_classes);
+        run_test("Path to Leaf 0 (Right branch at root)", tree, {1000001.0, 0.0}, backend);
+        run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {500000.0, 0.0}, backend);
+        run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {500000.0, 500000.0}, backend);
 
     } catch (const exception& e) {
         cerr << "Exception caught: " << e.what() << endl;

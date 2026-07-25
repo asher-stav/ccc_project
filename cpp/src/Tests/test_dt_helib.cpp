@@ -10,7 +10,7 @@
 using namespace std;
 using namespace ccc;
 
-// Helper to find index of maximum value in a vector
+// Finds index of max value in a vector
 int argmax(const vector<double>& vec) {
     auto max_it = max_element(vec.begin(), vec.end());
     return distance(vec.begin(), max_it);
@@ -33,10 +33,11 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
         condition = (abs(input[node.feature_index] - node.threshold_or_target) < 0.001);
     }
     
+    // if the condition is met, proceed right
     if (condition) {
-        return evaluate_hard_tree(node.right_child, tree, input); // True goes Right
+        return evaluate_hard_tree(node.right_child, tree, input);
     } else {
-        return evaluate_hard_tree(node.left_child, tree, input);  // False goes Left
+        return evaluate_hard_tree(node.left_child, tree, input);
     }
 }
 
@@ -53,10 +54,8 @@ void run_test(const string& test_name, const vector<double>& input,
     }
     cout << "]" << endl;
 
-    // 1. Calculate the true class using a standard C++ Hard Decision Tree
     int expected_hard_class = evaluate_hard_tree(0, tree, input);
 
-    // 2. Run the Homomorphic Encryption Server
     vector<helib::Ctxt> encrypted_input;
     for (double val : input) {
         std::vector<std::complex<double>> vec(context.getEA().size(), val);
@@ -77,13 +76,13 @@ void run_test(const string& test_name, const vector<double>& input,
     helib::Ptxt<helib::CKKS> result_pt(context);
     secret_key.Decrypt(result_pt, result_ct);
 
-    // Slice the decoded result to only show our classes
+    // Slice decoded result to classes amount
     vector<double> predicted_probs;
     for (size_t i = 0; i < num_classes; ++i) {
         predicted_probs.push_back(std::real(result_pt[i]));
     }
 
-    // Client-side Argmax
+    // The predicted class is the argmax of the decrypted vector
     int predicted_class = argmax(predicted_probs);
 
     cout << "Expected Class (Hard C++ Tree): " << expected_hard_class << endl;
@@ -99,7 +98,6 @@ void run_test(const string& test_name, const vector<double>& input,
 int main() {
     cout << "Setting up HElib parameters for Decision Tree..." << endl;
     
-    // 1. Setup HElib parameters
     long m = 65536; 
     long bits = 600; // Increased to support deep tree operations
     long c = 2;
@@ -138,7 +136,7 @@ int main() {
     int classes_num = 4;
     DecisionTreeHelib server1(context, tree1, classes_num);
 
-    // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will perfectly agree!
+    // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will agree
     run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, classes_num);
     run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, context, public_key, secret_key, classes_num);
 

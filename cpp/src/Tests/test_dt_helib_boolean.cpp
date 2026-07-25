@@ -9,7 +9,7 @@
 using namespace std;
 using namespace ccc;
 
-// Helper to find index of maximum value in a vector
+// Finds index of max value in a vector
 int argmax(const vector<double>& vec) {
     auto max_it = max_element(vec.begin(), vec.end());
     return distance(vec.begin(), max_it);
@@ -32,10 +32,11 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
         condition = (abs(input[node.feature_index] - node.threshold_or_target) < 0.001);
     }
     
+    // if the condition is met, proceed right
     if (condition) {
-        return evaluate_hard_tree(node.right_child, tree, input); // True goes Right
+        return evaluate_hard_tree(node.right_child, tree, input);
     } else {
-        return evaluate_hard_tree(node.left_child, tree, input);  // False goes Left
+        return evaluate_hard_tree(node.left_child, tree, input);
     }
 }
 
@@ -52,10 +53,8 @@ void run_test(const string& test_name, const vector<double>& input,
     }
     cout << "]" << endl;
 
-    // 1. Calculate the true class using a standard C++ Hard Decision Tree
     int expected_hard_class = evaluate_hard_tree(0, tree, input);
 
-    // 2. Run the Homomorphic Encryption Server
     vector<vector<helib::Ctxt>> encrypted_input_bits;
     int num_bits = 20;
     for (double val : input) {
@@ -83,14 +82,14 @@ void run_test(const string& test_name, const vector<double>& input,
     helib::Ptxt<helib::BGV> result_pt(context);
     secret_key.Decrypt(result_pt, result_ct);
 
-    // Slice the decoded result to only show our classes
+    // Slice decoded result to classes amount
     vector<double> predicted_probs;
     for (size_t i = 0; i < num_classes; ++i) {
         long val = static_cast<long>(result_pt[i]);
         predicted_probs.push_back(static_cast<double>(val));
     }
 
-    // Client-side Argmax
+    // The predicted class is the argmax of the decrypted vector
     int predicted_class = argmax(predicted_probs);
 
     cout << "Expected Class (Hard C++ Tree): " << expected_hard_class << endl;
@@ -106,7 +105,6 @@ void run_test(const string& test_name, const vector<double>& input,
 int main() {
     cout << "Setting up HElib parameters for Decision Tree (BGV Mode)..." << endl;
     
-    // 1. Setup HElib parameters for BGV
     long m;
     long num_bits = 20;
     long k = 128; // Security parameter
@@ -141,7 +139,6 @@ int main() {
     cout << "   TEST SUITE 1: DEPTH 2 TREE" << endl;
     cout << "==================================================" << endl;
 
-    // We will test with numbers up to 255. 
     vector<TreeNode> tree1 = {
         TreeNode::GreaterThan(0, 10000.0, 1, 2),
         TreeNode::EqualTo(1, 5000.0, 3, 4),

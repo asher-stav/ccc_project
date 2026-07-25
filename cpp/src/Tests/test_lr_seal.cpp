@@ -41,7 +41,6 @@ bool run_test_suite(
             Ciphertext encrypted_features;
             encryptor.encrypt(plain_features, encrypted_features);
             
-            // Server computes the inference
             Ciphertext encrypted_result = server.predict(encrypted_features);
             
             Plaintext plain_result;
@@ -50,7 +49,7 @@ bool run_test_suite(
             vector<double> decoded_result;
             encoder.decode(plain_result, decoded_result);
             
-            // In CKKS we have a tiny margin of error due to the approximate floating-point math
+            // CKKS has a tiny margin of error due to the approximate floating-point math
             if (abs(decoded_result[0] - test.expected_result) < 0.001) {
                 cout << "  [PASS] Run " << i + 1 << " (Expected: " << test.expected_result << ", Predicted: " << decoded_result[0] << ")" << endl;
                 passed++;
@@ -68,7 +67,7 @@ bool run_test_suite(
 int main() {
     cout << "Setting up client cryptographic parameters..." << endl;
     
-    // 1. Setup SEAL parameters (Client side)
+    // Setup SEAL parameters
     EncryptionParameters parms(scheme_type::ckks);
     size_t poly_modulus_degree = 8192;
     parms.set_poly_modulus_degree(poly_modulus_degree);
@@ -109,12 +108,12 @@ int main() {
     if (!run_test_suite("Negative Numbers", suite2, parms, galois_keys, encryptor, decryptor, encoder, scale)) failed_suites++;
 
     // Test Suite 3: Near-Zero Weights & High Bias 
-    // (Note: Testing EXACTLY 0.0 causes SEAL to throw a 'transparent ciphertext' security error! 
-    // So we test with tiny values that simulate inactive neurons)
+    // Note: testing EXACTLY 0.0 causes SEAL to throw a 'transparent ciphertext' security error
+    // so small values are tested instead
     vector<TestCase> suite3 = {
-        {{100.0, 200.0}, {0.0001, -0.00005}, 5.5, 5.5},    // Run 1 (100*0.0001 + 200*-0.00005 + 5.5 = 5.5)
-        {{1000.0}, {0.000001}, 10.0, 10.001},              // Run 2
-        {{-500.0, 500.0}, {0.0001, 0.0001}, 100.0, 100.0}  // Run 3 (-0.05 + 0.05 + 100 = 100)
+        {{100.0, 200.0}, {0.0001, -0.00005}, 5.5, 5.5},   // Run 1 (100*0.0001 + 200*-0.00005 + 5.5 = 5.5)
+        {{1000.0}, {0.000001}, 10.0, 10.001},             // Run 2
+        {{-500.0, 500.0}, {0.0001, 0.0001}, 100.0, 100.0} // Run 3 (-0.05 + 0.05 + 100 = 100)
     };
     if (!run_test_suite("Near-Zero Weights & High Bias", suite3, parms, galois_keys, encryptor, decryptor, encoder, scale)) failed_suites++;
 
@@ -128,9 +127,9 @@ int main() {
 
     // Test Suite 5: Fractional Values
     vector<TestCase> suite5 = {
-        {{0.2, 0.5}, {0.2, 0.8}, 0.0, 0.44},                             // Run 1
-        {{0.333, 0.666}, {0.5, 0.5}, 0.1, 0.5995},                       // Run 2
-        {{0.1, 0.1, 0.1, 0.1}, {0.1, 0.1, 0.1, 0.1}, 0.96, 1.0}          // Run 3
+        {{0.2, 0.5}, {0.2, 0.8}, 0.0, 0.44},                    // Run 1
+        {{0.333, 0.666}, {0.5, 0.5}, 0.1, 0.5995},              // Run 2
+        {{0.1, 0.1, 0.1, 0.1}, {0.1, 0.1, 0.1, 0.1}, 0.96, 1.0} // Run 3
     };
     if (!run_test_suite("Fractional Values", suite5, parms, galois_keys, encryptor, decryptor, encoder, scale)) failed_suites++;
 
