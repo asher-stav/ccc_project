@@ -39,7 +39,7 @@ public:
         size_t poly_modulus_degree = 8192;
         parms.set_poly_modulus_degree(poly_modulus_degree);
         parms.set_coeff_modulus(seal::CoeffModulus::Create(poly_modulus_degree, { 60, 40, 40, 60 }));
-        _scale = pow(2.0, 40);
+        _scale = pow(2, 40);
 
         _context = std::make_shared<seal::SEALContext>(parms);
         seal::KeyGenerator keygen(*_context);
@@ -90,7 +90,7 @@ class LRHelibWrapper {
 public:
     LRHelibWrapper(const std::vector<double>& weights, double bias) {
         long m = 16384; 
-        long bits = 119;
+        long bits = 200;
         long c = 2;
         long precision = 40;
         
@@ -149,7 +149,7 @@ public:
         size_t poly_modulus_degree = 16384;
         parms.set_poly_modulus_degree(poly_modulus_degree);
         parms.set_coeff_modulus(seal::CoeffModulus::Create(poly_modulus_degree, { 60, 40, 40, 40, 40, 40, 40, 40, 60 }));
-        _scale = pow(2.0, 40);
+        _scale = pow(2, 40);
 
         _context = std::make_shared<seal::SEALContext>(parms);
         seal::KeyGenerator keygen(*_context);
@@ -210,10 +210,10 @@ class DTHelibWrapper {
 public:
     DTHelibWrapper(const std::vector<TreeNode>& tree_nodes, int classes_num) {
         _classes_num = classes_num;
-        long m = 65536; 
-        long bits = 600;
+        long m = 32768; 
+        long bits = 400;
         long c = 2;
-        long precision = 40;
+        long precision = 30;
         
         _context.reset(
             helib::ContextBuilder<helib::CKKS>()
