@@ -52,69 +52,75 @@ tfhe::EncBitsPtr DecisionTreeTFHE::homomorphic_mux(const tfhe::EncBitsPtr &condi
     return result;
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::compare_greater_or_equal(const tfhe::EncBitsPtr &a, 
-                                                            const tfhe::EncBitsPtr &b)
-{    
-    // The result needs 1 bit to store true or false
+tfhe::EncBitsPtr DecisionTreeTFHE::compare_greater_than(const tfhe::EncBitsPtr &feature, 
+                                                        double threshold) {
+    long target = static_cast<long>(threshold);
     auto result = std::make_shared<tfhe::TFHEEncryptedBits>(1);
     result->ciphertexts = new_gate_bootstrapping_ciphertext_array(1, _params);
+
+    LweSample* greater = new_gate_bootstrapping_ciphertext_array(1, _params);
+    LweSample* equal = new_gate_bootstrapping_ciphertext_array(1, _params);
+    LweSample* temp = new_gate_bootstrapping_ciphertext_array(1, _params);
     
-    LweSample* carry = new_gate_bootstrapping_ciphertext_array(1, _params);
-    LweSample* temp1 = new_gate_bootstrapping_ciphertext_array(1, _params);
-    LweSample* temp2 = new_gate_bootstrapping_ciphertext_array(1, _params);
-    
-    // Initialize carry to 1 (for >= logic)
-    bootsCONSTANT(carry, 1, _cloud_key);
-    
-    for (int i = 0; i < _bit_size; ++i) {
-        // XNOR to check if bits are equal
-        bootsXNOR(temp1, &a->ciphertexts[i], &b->ciphertexts[i], _cloud_key);
-        
-        // MUX: if bits are equal, pass the carry. If not, pass bit A.
-        bootsMUX(temp2, temp1, carry, &a->ciphertexts[i], _cloud_key);
-        
-        // Update carry for the next iteration
-        bootsCOPY(carry, temp2, _cloud_key);
+    bootsCONSTANT(greater, 0, _cloud_key);
+    bootsCONSTANT(equal, 1, _cloud_key);
+
+    for (int i = _bit_size - 1; i >= 0; i--) {
+        int bit_val = (target >> i) & 1;
+
+        if (bit_val == 0) {
+            // temp = equal AND feature[i]
+            bootsAND(temp, equal, &feature->ciphertexts[i], _cloud_key);
+            // greater = greater OR temp
+            bootsOR(greater, greater, temp, _cloud_key);
+            // equal = equal XOR temp
+            bootsXOR(equal, equal, temp, _cloud_key);
+        }
+        else {
+            // equal = equal AND feature[i]
+            bootsAND(equal, equal, &feature->ciphertexts[i], _cloud_key);
+        }
     }
     
-    // The final carry is the result of the GTE comparison
-    bootsCOPY(&result->ciphertexts[0], carry, _cloud_key);
+    bootsCOPY(&result->ciphertexts[0], greater, _cloud_key);
     
-    delete_gate_bootstrapping_ciphertext_array(1, carry);
-    delete_gate_bootstrapping_ciphertext_array(1, temp1);
-    delete_gate_bootstrapping_ciphertext_array(1, temp2);
+    delete_gate_bootstrapping_ciphertext_array(1, greater);
+    delete_gate_bootstrapping_ciphertext_array(1, equal);
+    delete_gate_bootstrapping_ciphertext_array(1, temp);
     
     return result;
 }
 
-tfhe::EncBitsPtr DecisionTreeTFHE::compare_equal(const tfhe::EncBitsPtr &a, 
-                                                 const tfhe::EncBitsPtr &b)
+tfhe::EncBitsPtr DecisionTreeTFHE::compare_equal(const tfhe::EncBitsPtr &feature, 
+                                                 double threshold)
 {   
-    // The result needs 1 bit to store true or false
+    long target = static_cast<long>(threshold);
     auto result = std::make_shared<tfhe::TFHEEncryptedBits>(1);
     result->ciphertexts = new_gate_bootstrapping_ciphertext_array(1, _params);
     
-    LweSample* current_eq = new_gate_bootstrapping_ciphertext_array(1, _params);
+    LweSample* equal = new_gate_bootstrapping_ciphertext_array(1, _params);
     LweSample* temp = new_gate_bootstrapping_ciphertext_array(1, _params);
     
-    // Initialize current_eq to 1 (true)
-    bootsCONSTANT(current_eq, 1, _cloud_key);
+    bootsCONSTANT(equal, 1, _cloud_key);
     
-    for (int i = 0; i < _bit_size; i++) {
-        // XNOR to check if bits are equal
-        bootsXNOR(temp, &a->ciphertexts[i], &b->ciphertexts[i], _cloud_key);
-        
-        // AND with current equality state
-        LweSample* next_eq = new_gate_bootstrapping_ciphertext_array(1, _params);
-        bootsAND(next_eq, current_eq, temp, _cloud_key);
-        
-        bootsCOPY(current_eq, next_eq, _cloud_key);
-        delete_gate_bootstrapping_ciphertext_array(1, next_eq);
+    for (int i = _bit_size - 1; i >= 0; i--) {
+        int bit_val = (target >> i) & 1;
+
+        if (bit_val == 0) {
+            // temp = equal AND feature[i]
+            bootsAND(temp, equal, &feature->ciphertexts[i], _cloud_key);
+            // equal = equal XOR temp
+            bootsXOR(equal, equal, temp, _cloud_key);
+        }
+        else {
+            // equal = equal AND feature[i]
+            bootsAND(equal, equal, &feature->ciphertexts[i], _cloud_key);
+        }
     }
     
-    bootsCOPY(&result->ciphertexts[0], current_eq, _cloud_key);
+    bootsCOPY(&result->ciphertexts[0], equal, _cloud_key);
     
-    delete_gate_bootstrapping_ciphertext_array(1, current_eq);
+    delete_gate_bootstrapping_ciphertext_array(1, equal);
     delete_gate_bootstrapping_ciphertext_array(1, temp);
     
     return result;
@@ -129,14 +135,13 @@ tfhe::EncBitsPtr DecisionTreeTFHE::evaluate_subtree(int node_idx,
         return make_const_int(node.leaf_class);
     }
 
-    tfhe::EncBitsPtr enc_threshold = make_const_int(static_cast<int32_t>(node.threshold_or_target));
     const tfhe::EncBitsPtr& enc_feature = encrypted_features[node.feature_index];
 
     tfhe::EncBitsPtr condition_bit;
     if (node.type == NodeType::GREATER_THAN) {
-        condition_bit = compare_greater_or_equal(enc_feature, enc_threshold);
+        condition_bit = compare_greater_than(enc_feature, node.threshold_or_target);
     } else {
-        condition_bit = compare_equal(enc_feature, enc_threshold);
+        condition_bit = compare_equal(enc_feature, node.threshold_or_target);
     }
 
     tfhe::EncBitsPtr left_result = evaluate_subtree(node.left_child, encrypted_features);

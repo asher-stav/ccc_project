@@ -17,7 +17,7 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
     
     bool condition;
     if (node.type == NodeType::GREATER_THAN) {
-        condition = features[node.feature_index] >= node.threshold_or_target;
+        condition = features[node.feature_index] > node.threshold_or_target;
     } else {
         condition = features[node.feature_index] == node.threshold_or_target;
     }

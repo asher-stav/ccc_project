@@ -28,40 +28,37 @@ helib::Ctxt DecisionTreeHelibBoolean::eval_greater_than(const std::vector<helib:
 
     long eaSize = _context.getEA().size();
     
-    // Convert threshold to long for bitwise comparison
     long target = static_cast<long>(threshold);
     long n_bits = feature_bits.size();
     
-    // Initialize greater to 0 and equal_cum to 1
-    // We can do this by taking feature_bits[0] and multiplying by 0
+    // Initialize greater to 0 and equal_acc to 1
     helib::Ctxt greater = feature_bits[0];
     std::vector<long> vec_0(eaSize, 0);
     helib::Ptxt<helib::BGV> ptxt_0(_context, vec_0);
     greater *= ptxt_0; // greater = 0
     
-    helib::Ctxt equal_acc = greater;
+    helib::Ctxt equal = greater;
     std::vector<long> vec_1(eaSize, 1);
     helib::Ptxt<helib::BGV> ptxt_1(_context, vec_1);
-    equal_acc += ptxt_1; // equal_acc = 1
+    equal += ptxt_1; // equal = 1
     
-    // Iterate from MSB to LSB
     for (long i = n_bits - 1; i >= 0; i--) {
         long bit_val = (target >> i) & 1;
         const helib::Ctxt& A_i = feature_bits[i];
         
         if (bit_val == 0) {
-            // temp = equal_acc * A_i
-            helib::Ctxt temp = equal_acc;
+            // temp = equal AND feature[i]
+            helib::Ctxt temp = equal;
             temp.multiplyBy(A_i);
             
-            // greater += temp (XOR addition)
+            // greater = greater XOR temp
             greater += temp;
             
-            // equal_acc += temp (equivalent to equal_acc = equal_acc * (1 + A_i) mod 2)
-            equal_acc += temp;
+            // equal = equal XOR temp (equivalent to equal = equal * (1 + A_i) mod 2)
+            equal += temp;
         } else {
-            // equal_acc = equal_acc * A_i
-            equal_acc.multiplyBy(A_i);
+            // equal = equal * feature[i]
+            equal.multiplyBy(A_i);
         }
     }
     
@@ -77,30 +74,32 @@ helib::Ctxt DecisionTreeHelibBoolean::eval_equal_to(const std::vector<helib::Ctx
     long target = static_cast<long>(threshold);
     long n_bits = feature_bits.size();
     
-    helib::Ctxt equal_acc = feature_bits[0];
+    helib::Ctxt equal = feature_bits[0];
     std::vector<long> vec_0(eaSize, 0);
     helib::Ptxt<helib::BGV> ptxt_0(_context, vec_0);
-    equal_acc *= ptxt_0; // equal_acc = 0
+    equal *= ptxt_0; // equal = 0
     
     std::vector<long> vec_1(eaSize, 1);
     helib::Ptxt<helib::BGV> ptxt_1(_context, vec_1);
-    equal_acc += ptxt_1; // equal_acc = 1
+    equal += ptxt_1; // equal = 1
     
     for (long i = n_bits - 1; i >= 0; i--) {
         long bit_val = (target >> i) & 1;
         const helib::Ctxt& A_i = feature_bits[i];
         
         if (bit_val == 0) {
-            // equal_acc = equal_acc * (1 + A_i) = equal_acc + equal_acc * A_i
-            helib::Ctxt temp = equal_acc;
+            // temp = equal AND feature[i]
+            helib::Ctxt temp = equal;
             temp.multiplyBy(A_i);
-            equal_acc += temp;
+            // equal = equal XOR temp
+            equal += temp;
         } else {
-            equal_acc.multiplyBy(A_i);
+            // equal = equal AND faeture[i]
+            equal.multiplyBy(A_i);
         }
     }
     
-    return equal_acc;
+    return equal;
 }
 
 helib::Ctxt DecisionTreeHelibBoolean::evaluate_subtree(
