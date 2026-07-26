@@ -20,14 +20,15 @@ LinearRegressionSeal::LinearRegressionSeal(const seal::EncryptionParameters& par
 
     _encoder = std::make_unique<seal::CKKSEncoder>(*_context);
     _evaluator = std::make_unique<seal::Evaluator>(*_context);
+
+    if (_weights.size() > _encoder->slot_count()) {
+        throw std::invalid_argument("Number of weights exceeds CKKS slot count");
+    }
 }
 
 seal::Ciphertext LinearRegressionSeal::predict(const seal::Ciphertext& encrypted_features)
 {
     std::size_t feature_count = _weights.size();
-    if (feature_count > _encoder->slot_count()) {
-        throw std::invalid_argument("Number of weights exceeds CKKS slot count");
-    }
 
     seal::Plaintext plain_weights;
     double scale = encrypted_features.scale();

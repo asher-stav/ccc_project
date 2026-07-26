@@ -10,6 +10,9 @@ LinearRegressionHelib::LinearRegressionHelib(const helib::Context& context,
     if (_weights.empty()) {
         throw std::invalid_argument("Weights vector cannot be empty");
     }
+    if (_weights.size() > _context.getEA().size()) {
+        throw std::invalid_argument("Number of weights exceeds CKKS slot count");
+    }
 
     std::size_t feature_count = _weights.size();
     std::vector<std::complex<double>> vec_weights(_context.getEA().size(), 0);
@@ -24,9 +27,6 @@ LinearRegressionHelib::LinearRegressionHelib(const helib::Context& context,
 
 helib::Ctxt LinearRegressionHelib::predict(const helib::Ctxt& encrypted_features) {
     std::size_t feature_count = _weights.size();
-    if (feature_count > _context.getEA().size()) {
-        throw std::invalid_argument("Number of weights exceeds CKKS slot count");
-    }
 
     helib::Ctxt result = encrypted_features;
     result *= _encoded_weights;
