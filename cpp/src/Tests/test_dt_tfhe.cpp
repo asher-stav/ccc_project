@@ -30,7 +30,7 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
     }
 }
 
-void run_test(const string& test_name, const vector<TreeNode>& tree, const vector<double>& input,
+bool run_test(const string& test_name, const vector<TreeNode>& tree, const vector<double>& input,
               std::shared_ptr<ccc::tfhe::TFHEBackend> backend) 
 {
     cout << "\n--------------------------------------------------" << endl;
@@ -55,43 +55,47 @@ void run_test(const string& test_name, const vector<TreeNode>& tree, const vecto
 
     if (decrypted_class == expected_hard_class) {
         cout << "[PASS] Test passed successfully." << endl;
+        return true;
     } else {
         cout << "[FAIL] Test failed!" << endl;
-        assert(false);
+        return false;
     }
 }
 
 int main() {
-    try {
-        cout << "Initializing TFHE Backend..." << endl;
-        auto backend = std::make_shared<ccc::tfhe::TFHEBackend>(128);
+    cout << "Initializing TFHE Backend..." << endl;
 
-        // Simple Tree setup:
-        //        feat0 >= 1000000 (Node 0)
-        //          /      \
-        //    feat1 == 500000    Leaf 0
-        //   (Node 1)       (Node 2)
-        //    /     \
-        // Leaf 1   Leaf 2
-        //(Node 3)  (Node 4)
+    int failed_suites = 0;
+    
+    auto backend = std::make_shared<ccc::tfhe::TFHEBackend>(128);
 
-        vector<TreeNode> tree = {
-            TreeNode::GreaterThan(0, 1000000.0, 1, 2),
-            TreeNode::EqualTo(1, 500000.0, 3, 4),
-            TreeNode::Leaf(0), // True for feat0 >= 1000000
-            TreeNode::Leaf(1), // False for feat1 == 500000
-            TreeNode::Leaf(2)  // True for feat1 == 500000
-        };
-        
-        run_test("Path to Leaf 0 (Right branch at root)", tree, {1000001.0, 0.0}, backend);
-        run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {500000.0, 0.0}, backend);
-        run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {500000.0, 500000.0}, backend);
+    // Simple Tree setup:
+    //        feat0 >= 1000000 (Node 0)
+    //          /      \
+    //    feat1 == 500000    Leaf 0
+    //   (Node 1)       (Node 2)
+    //    /     \
+    // Leaf 1   Leaf 2
+    //(Node 3)  (Node 4)
 
-    } catch (const exception& e) {
-        cerr << "Exception caught: " << e.what() << endl;
+    vector<TreeNode> tree = {
+        TreeNode::GreaterThan(0, 1000000.0, 1, 2),
+        TreeNode::EqualTo(1, 500000.0, 3, 4),
+        TreeNode::Leaf(0), // True for feat0 >= 1000000
+        TreeNode::Leaf(1), // False for feat1 == 500000
+        TreeNode::Leaf(2)  // True for feat1 == 500000
+    };
+    
+    if (!run_test("Path to Leaf 0 (Right branch at root)", tree, {1000001.0, 0.0}, backend)) failed_suites++;
+    if (!run_test("Path to Leaf 1 (Left branch, then Left branch)", tree, {500000.0, 0.0}, backend)) failed_suites++;
+    if (!run_test("Path to Leaf 2 (Left branch, then Right branch)", tree, {500000.0, 500000.0}, backend)) failed_suites++;
+
+    cout << "----------------------------------------" << endl;
+    if (failed_suites == 0) {
+        cout << "[SUCCESS] All test suites passed perfectly!" << endl;
+        return 0;
+    } else {
+        cout << "[FAILED] " << failed_suites << " test suites failed!" << endl;
         return 1;
     }
-
-    cout << "\nAll TFHE decision tree tests completed successfully!" << endl;
-    return 0;
 }

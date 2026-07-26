@@ -41,7 +41,7 @@ int evaluate_hard_tree(int node_idx, const vector<TreeNode>& tree, const vector<
     }
 }
 
-void run_test(const string& test_name, const vector<double>& input, 
+bool run_test(const string& test_name, const vector<double>& input, 
               DecisionTreeHelib& server, const vector<TreeNode>& tree, 
               const helib::Context& context, const helib::PubKey& public_key, const helib::SecKey& secret_key,
               int num_classes) 
@@ -70,7 +70,7 @@ void run_test(const string& test_name, const vector<double>& input,
         result_ct = server.predict(encrypted_input);
     } catch (const std::exception& e) {
         cout << "[ERROR] Exception caught during prediction: " << e.what() << endl;
-        return;
+        return false;
     }
 
     helib::Ptxt<helib::CKKS> result_pt(context);
@@ -90,13 +90,17 @@ void run_test(const string& test_name, const vector<double>& input,
 
     if (predicted_class == expected_hard_class) {
         cout << "[SUCCESS] The Homomorphic Soft Tree perfectly matched the Unencrypted Hard Tree!" << endl;
+        return true;
     } else {
         cout << "[FAILED] The HE Tree diverged from the Hard Tree logic." << endl;
+        return false;
     }
 }
 
 int main() {
     cout << "Setting up HElib parameters for Decision Tree..." << endl;
+
+    int failed_suites = 0;
     
     long m = 65536; 
     long bits = 600; // Increased to support deep tree operations
@@ -137,8 +141,8 @@ int main() {
     DecisionTreeHelib server1(context, tree1, classes_num);
 
     // Because the data is scaled to exactly 1.0 and -1.0, the HE Tree and Hard Tree will agree
-    run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, classes_num);
-    run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, context, public_key, secret_key, classes_num);
+    if (!run_test("Right Branch, Right Sub-branch", {1.0, 1.0}, server1, tree1, context, public_key, secret_key, classes_num)) failed_suites++;
+    if (!run_test("Left Branch, Left Sub-branch", {-1.0, -1.0}, server1, tree1, context, public_key, secret_key, classes_num)) failed_suites++;
 
 
     // ==========================================
@@ -163,9 +167,16 @@ int main() {
     classes_num = 16;
     DecisionTreeHelib server2(context, tree2, classes_num);
 
-    run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num);
-    run_test("Depth 4 - Path 2", {-1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num);
-    run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, classes_num);
+    if (!run_test("Depth 4 - Path 1", {1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num)) failed_suites++;
+    if (!run_test("Depth 4 - Path 2", {-1.0, 1.0}, server2, tree2, context, public_key, secret_key, classes_num)) failed_suites++;
+    if (!run_test("Depth 4 - Exact Zero boundaries", {0.0, 0.0}, server2, tree2, context, public_key, secret_key, classes_num)) failed_suites++;
 
-    return 0;
+    cout << "----------------------------------------" << endl;
+    if (failed_suites == 0) {
+        cout << "[SUCCESS] All test suites passed perfectly!" << endl;
+        return 0;
+    } else {
+        cout << "[FAILED] " << failed_suites << " test suites failed!" << endl;
+        return 1;
+    }
 }
