@@ -8,6 +8,9 @@ DecisionTreeHelibBoolean::DecisionTreeHelibBoolean(const helib::Context& context
                                                    int classes_num,
                                                    long num_bits):
     _context(context), _tree_nodes(tree_nodes), _classes_num(classes_num), _num_bits(num_bits) {
+    if (_num_bits<= 0) {
+        throw std::invalid_argument("Bits amount must be greater than zero");
+    }
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
@@ -16,6 +19,13 @@ DecisionTreeHelibBoolean::DecisionTreeHelibBoolean(const helib::Context& context
 helib::Ctxt DecisionTreeHelibBoolean::predict(const std::vector<std::vector<helib::Ctxt>>& encrypted_features_bits) {
     if (encrypted_features_bits.empty()) {
         throw std::invalid_argument("No features provided");
+    }
+    for (int i = 0; i < encrypted_features_bits.size(); i++) {
+        if (encrypted_features_bits[i].size() != _num_bits) {
+            throw std::invalid_argument(std::string("Expected bits num ") + std::to_string(_num_bits) + 
+                                        std::string(" but got ") + std::to_string(encrypted_features_bits[i].size()) +
+                                        std::string(" for feature at index ") + std::to_string(i));
+        }
     }
     
     return evaluate_subtree(0, encrypted_features_bits);

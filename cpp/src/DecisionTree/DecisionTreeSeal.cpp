@@ -37,6 +37,10 @@ void align_ciphertexts(seal::Ciphertext& a, seal::Ciphertext& b,
 }
 
 seal::Ciphertext DecisionTreeSeal::predict(const std::vector<seal::Ciphertext>& encrypted_features) {
+    if (encrypted_features.empty()) {
+        throw std::invalid_argument("No features provided");
+    }
+    
     seal::Ciphertext root_prob; 
     return evaluate_subtree(0, encrypted_features, root_prob);
 }

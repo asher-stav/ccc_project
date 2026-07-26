@@ -14,6 +14,10 @@ DecisionTreeHelib::DecisionTreeHelib(const helib::Context& context,
 }
 
 helib::Ctxt DecisionTreeHelib::predict(const std::vector<helib::Ctxt>& encrypted_features) {
+    if (encrypted_features.empty()) {
+        throw std::invalid_argument("No features provided");
+    }
+    
     return evaluate_subtree(0, encrypted_features, std::nullopt);
 }
 

@@ -9,6 +9,15 @@ DecisionTreeTFHE::DecisionTreeTFHE(const TFheGateBootstrappingCloudKeySet* cloud
                                    int bit_size)
     : _cloud_key(cloud_key), _params(_cloud_key ? _cloud_key->params : nullptr),
       _tree_nodes(tree_nodes), _bit_size(bit_size) {
+    if (_cloud_key == nullptr) {
+        throw std::invalid_argument("Received null cloud key");
+    }
+    if (_cloud_key->params == nullptr) {
+        throw std::invalid_argument("Received cloud key with null params");
+    }
+    if (_bit_size <= 0) {
+        throw std::invalid_argument("Bits amount must be greater than zero");
+    }
     if (_tree_nodes.empty()) {
         throw std::invalid_argument("Tree is empty");
     }
@@ -17,6 +26,19 @@ DecisionTreeTFHE::DecisionTreeTFHE(const TFheGateBootstrappingCloudKeySet* cloud
 tfhe::EncBitsPtr DecisionTreeTFHE::predict(const std::vector<tfhe::EncBitsPtr>& encrypted_features) {
     if (encrypted_features.empty()) {
         throw std::invalid_argument("No features provided");
+    }
+    for (int i = 0; i < encrypted_features.size(); i++) {
+        if (encrypted_features[i] == nullptr) {
+            throw std::invalid_argument(std::string("Feature at index ") + std::to_string(i) + " is null");
+        }
+        if (encrypted_features[i]->ciphertexts == nullptr) {
+            throw std::invalid_argument(std::string("Feature ciphertexts at index ") + std::to_string(i) + " is null");
+        }
+        if (encrypted_features[i]->num_bits != _bit_size) {
+            throw std::invalid_argument(std::string("Expected bit size ") + std::to_string(_bit_size) + 
+                                        std::string(" but got ") + std::to_string(encrypted_features[i]->num_bits) +
+                                        std::string(" for feature at index ") + std::to_string(i));
+        }
     }
     
     return evaluate_subtree(0, encrypted_features);
