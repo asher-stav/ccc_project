@@ -113,18 +113,18 @@ Here is a simple example demonstrating the explicit Client-Server separation whe
 ```python
 import _cpp_real
 
-# Initialize wrapper (simulates Client & Server context)
-wrapper = _cpp_real.LRSealWrapper()
-
 features = [1.5, 2.5, 3.5, 4.5]
 weights = [0.1, 0.2, 0.3, 0.4]
 bias = 1.0
+
+# Initialize wrapper (simulates Client & Server context)
+wrapper = _cpp_real.LRSealWrapper(weights, bias)
 
 # 1. Client Encrypts Data
 enc_features = wrapper.encrypt(features)
 
 # 2. Server Evaluates Encrypted Data
-enc_result = wrapper.predict(enc_features, weights, bias)
+enc_result = wrapper.predict(enc_features)
 
 # 3. Client Decrypts Results
 result = wrapper.decrypt(enc_result)
