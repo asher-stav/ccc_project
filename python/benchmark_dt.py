@@ -105,8 +105,7 @@ def benchmark_sklearn_dt(X_train, y_train, X_test, y_test, max_depth=None):
     return nodes, results
 
 
-def benchmark_model(name, init_func, encrypt_func, predict_func, 
-                    decrypt_func, X_test, y_test, kwargs_predict, kwargs_decrypt):
+def benchmark_model(name, init_func, X_test, y_test):
     logging.info(f"--- Benchmarking {name} ---")
     
     start_init = time.perf_counter()
@@ -122,16 +121,16 @@ def benchmark_model(name, init_func, encrypt_func, predict_func,
 
     for q in X_test:
         start_enc = time.perf_counter()
-        enc_q = encrypt_func(server, q)
+        enc_q = server.encrypt(q)
         end_enc = time.perf_counter()
         encryption_times.append(end_enc - start_enc)
         start_inf = time.perf_counter()
-        enc_res = predict_func(server, enc_q, **kwargs_predict)
+        enc_res = server.predict(enc_q)
         end_inf = time.perf_counter()
         inference_times.append(end_inf - start_inf)
         
         start_dec = time.perf_counter()
-        res = decrypt_func(server, enc_res, **kwargs_decrypt)
+        res = server.decrypt(enc_res)
         end_dec = time.perf_counter()
         decryption_times.append(end_dec - start_dec)
         
@@ -172,62 +171,41 @@ def main():
     X_test = X_test.values.tolist()
     y_test = y_test.values.tolist()
 
-    leaf_classes = np.eye(num_classes).tolist()
     results = [sklearn_results]
     
     # Benchmark SEAL Decision Tree
     res = benchmark_model(
         "DTSealWrapper",
-        init_func=lambda: _cpp_real.DTSealWrapper(dt_nodes),
-        encrypt_func=lambda server, q: server.encrypt(q),
-        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
-        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        init_func=lambda: _cpp_real.DTSealWrapper(dt_nodes, num_classes),
         X_test=X_test,
-        y_test=y_test,
-        kwargs_predict={'leaf_classes': leaf_classes},
-        kwargs_decrypt={'num_classes': num_classes}
+        y_test=y_test
     )
     results.append(res)
     
     # Benchmark HElib Decision Tree
     res = benchmark_model(
         "DTHelibWrapper",
-        init_func=lambda: _cpp_real.DTHelibWrapper(dt_nodes),
-        encrypt_func=lambda server, q: server.encrypt(q),
-        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
-        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        init_func=lambda: _cpp_real.DTHelibWrapper(dt_nodes, num_classes),
         X_test=X_test,
-        y_test=y_test,
-        kwargs_predict={'leaf_classes': leaf_classes},
-        kwargs_decrypt={'num_classes': num_classes}
+        y_test=y_test
     )
     results.append(res)
     
     # Benchmark HElib (Boolean) Decision Tree
     res = benchmark_model(
         "DTHelibBooleanWrapper",
-        init_func=lambda: _cpp_real.DTHelibBooleanWrapper(dt_nodes),
-        encrypt_func=lambda server, q: server.encrypt(q),
-        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
-        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        init_func=lambda: _cpp_real.DTHelibBooleanWrapper(dt_nodes, num_classes, num_bits=20),
         X_test=X_test,
-        y_test=y_test,
-        kwargs_predict={'leaf_classes': leaf_classes},
-        kwargs_decrypt={'num_classes': num_classes}
+        y_test=y_test
     )
     results.append(res)
     
     # Benchmark TFHE Decision Tree
     res = benchmark_model(
         "DTTFHEWrapper",
-        init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, 8),
-        encrypt_func=lambda server, q: server.encrypt(q),
-        predict_func=lambda server, enc_q, **kwargs: server.predict(enc_q, **kwargs),
-        decrypt_func=lambda server, enc_res, **kwargs: server.decrypt(enc_res, **kwargs),
+        init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, num_classes, bit_size=20),
         X_test=X_test,
-        y_test=y_test,
-        kwargs_predict={'leaf_classes': leaf_classes},
-        kwargs_decrypt={'num_classes': num_classes}
+        y_test=y_test
     )
     results.append(res)
     
