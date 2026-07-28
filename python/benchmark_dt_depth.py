@@ -7,7 +7,6 @@ import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.preprocessing import OrdinalEncoder
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score
 
 import utils
 
@@ -73,7 +72,7 @@ def benchmark_sklearn_dt(X_train, y_train, benchmark_samples, max_depth):
 
     results = {
         "model": name,
-        "depth": max_depth,
+        "depth": model.get_depth(),
         "avg_encryption_time": None,
         "init_time": init_time,
         "avg_decryption_time": None,
@@ -172,9 +171,15 @@ def main():
     }
 
     results = []
+    prev_depth = -1
 
     for depth in range(min_depth, max_depth + 1):
         dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, benchmark_samples, depth)
+        actual_depth = sklearn_results['depth']
+        # Stop benchmark if the actual depth did not increase
+        if actual_depth <= prev_depth:
+            break
+
         results.append(sklearn_results)
         
         # Benchmark SEAL Decision Tree
@@ -184,12 +189,12 @@ def main():
                     "DTSealWrapper",
                     init_func=lambda: _cpp_real.DTSealWrapper(dt_nodes, num_classes),
                     benchmark_samples=benchmark_samples_list,
-                    depth=depth
+                    depth=actual_depth
                 )
                 results.append(res)
         except Exception as e:
             reached_max["DTSealWrapper"] = True
-            logging.info(f"DTSealWrapper supports max depth of {depth - 1}. Error: {e}")
+            logging.info(f"DTSealWrapper supports max depth of {prev_depth}. Error: {e}")
             
         # Benchmark HElib Decision Tree
         try:
@@ -198,12 +203,12 @@ def main():
                     "DTHelibWrapper",
                     init_func=lambda: _cpp_real.DTHelibWrapper(dt_nodes, num_classes),
                     benchmark_samples=benchmark_samples_list,
-                    depth=depth
+                    depth=actual_depth
                 )
                 results.append(res)
         except Exception as e:
             reached_max["DTHelibWrapper"] = True
-            logging.info(f"DTHelibWrapper supports max depth of {depth - 1}. Error: {e}")
+            logging.info(f"DTHelibWrapper supports max depth of {prev_depth}. Error: {e}")
 
         # Benchmark HElib (Boolean) Decision Tree
         try:
@@ -212,12 +217,12 @@ def main():
                     "DTHelibBooleanWrapper",
                     init_func=lambda: _cpp_real.DTHelibBooleanWrapper(dt_nodes, num_classes, num_bits=20),
                     benchmark_samples=benchmark_samples_list,
-                    depth=depth
+                    depth=actual_depth
                 )
                 results.append(res)
         except Exception as e:
             reached_max["DTHelibBooleanWrapper"] = True
-            logging.info(f"DTHelibBooleanWrapper supports max depth of {depth - 1}. Error: {e}")
+            logging.info(f"DTHelibBooleanWrapper supports max depth of {prev_depth}. Error: {e}")
         
         # Benchmark TFHE Decision Tree
         try:
@@ -226,12 +231,14 @@ def main():
                     "DTTFHEWrapper",
                     init_func=lambda: _cpp_real.DTTFHEWrapper(dt_nodes, num_classes, bit_size=20),
                     benchmark_samples=benchmark_samples_list,
-                    depth=depth
+                    depth=actual_depth
                 )
                 results.append(res)
         except Exception as e:
             reached_max["DTTFHEWrapper"] = True
-            logging.info(f"DTTFHEWrapper supports max depth of {depth - 1}. Error: {e}")
+            logging.info(f"DTTFHEWrapper supports max depth of {prev_depth}. Error: {e}")
+
+        prev_depth = actual_depth
     
     results_path = utils.save_results(results, 'depth_benchmark.csv')
     logging.info(f"Decision Tree benchmark complete. Results saved to {results_path} and benchmark_dt_depth.log")
