@@ -3,6 +3,12 @@ import os
 import time
 import logging
 import numpy as np
+from pathlib import Path
+
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import pandas as pd
 
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.preprocessing import OrdinalEncoder
@@ -147,6 +153,45 @@ def benchmark_model(name, init_func, benchmark_samples, depth):
     }
 
 
+def plot_results(results, output_dir):
+    df = pd.DataFrame(results)
+
+    metrics = [
+        ("init_time", "Initialization Time (sec)"),
+        ("avg_encryption_time", "Average Encryption Time (sec)"),
+        ("avg_inference_time", "Average Inference Time (sec)"),
+        ("avg_decryption_time", "Average Decryption Time (sec)"),
+    ]
+
+    for metric, title in metrics:
+        metric_df = df.loc[df[metric].notna(), ["model", "depth", metric]]
+        if metric_df.empty:
+            continue
+
+        plt.figure(figsize=(10, 6))
+        for model in metric_df["model"].drop_duplicates():
+            model_df = metric_df[metric_df["model"] == model].sort_values("depth")
+            plt.plot(
+                model_df["depth"],
+                model_df[metric],
+                marker="o",
+                linewidth=2,
+                label=model,
+            )
+
+        plt.xlabel("Decision Tree Depth")
+        plt.ylabel(title)
+        plt.grid(True, alpha=0.3)
+        plt.legend()
+        plt.tight_layout()
+
+        plot_path = output_dir / f"depth_benchmark_{metric}.png"
+        plt.savefig(plot_path, dpi=300)
+        plt.close()
+
+        logging.info(f"Saved plot to {plot_path}")
+
+
 def main():
     df = load_data()
 
@@ -175,7 +220,7 @@ def main():
 
     for depth in range(min_depth, max_depth + 1):
         dt_nodes, sklearn_results = benchmark_sklearn_dt(X_train, y_train, benchmark_samples, depth)
-        actual_depth = sklearn_results['depth']
+        actual_depth = sklearn_results["depth"]
         # Stop benchmark if the actual depth did not increase
         if actual_depth <= prev_depth:
             break
@@ -240,7 +285,10 @@ def main():
 
         prev_depth = actual_depth
     
-    results_path = utils.save_results(results, 'depth_benchmark.csv')
+    results_path = utils.save_results(results, "depth_benchmark.csv")
+    logging.info("Creating depth benchmark graphs")
+    plot_results(results, Path(results_path).parent)
+    logging.info("Created depth benchmark graphs")
     logging.info(f"Decision Tree benchmark complete. Results saved to {results_path} and benchmark_dt_depth.log")
     
 if __name__ == "__main__":
