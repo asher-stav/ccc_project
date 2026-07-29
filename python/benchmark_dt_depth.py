@@ -19,6 +19,14 @@ import utils
 DECISION_TREE_DATASET = "iamsouravbanerjee/heart-attack-prediction-dataset"
 DECISION_TREE_DATASET_FILE = "heart_attack_prediction_dataset.csv"
 
+MODEL_COLORS = {
+    "DTSklearn": "#4D4D4D",
+    "DTSealWrapper": "#E6AB02",
+    "DTHelibWrapper": "#377EB8",
+    "DTHelibBooleanWrapper": "#4DAF4A",
+    "DTTFHEWrapper": "#984EA3",
+}
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -176,6 +184,7 @@ def plot_results(results, output_dir):
                 model_df[metric],
                 marker="o",
                 linewidth=2,
+                color=MODEL_COLORS.get(model),
                 label=model,
             )
 
