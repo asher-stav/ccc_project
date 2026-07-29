@@ -39,7 +39,7 @@ The C++ backend provides several PyBind11 wrappers that encapsulate the Client-S
 - **HElib**
 - **TFHE** (Backend)
 - System dependencies: `libgmp-dev`, `libntl-dev`, `pybind11-dev`
-- **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn`
+- **Python 3** with `pybind11`, `pandas`, `numpy`, `scikit-learn` and `matplotlib`
 - **pytest** (for testing)
 
 The python dependencies can be installed with:
@@ -69,7 +69,7 @@ The compiled Python module `_cpp_real.so` will be available in the `cpp/build/` 
 
 The project includes an extensive benchmarking suite to evaluate the initialization, encryption, inference, and decryption times of the different HE libraries.
 
-There are two separate benchmark suites: one for the linear regression models, and one for the decision tree models. Each benchmark first loads and preprocesses a task specific medical dataset to evaluate the models on.
+There are three separate benchmark suites: one for the linear regression models, one for the decision tree models, and one to benchmark the decision tree depths. Each benchmark first loads and preprocesses a task specific medical dataset to evaluate the models on. The first two evaluate the models on all test data to also see performance impact. The third benchmarks the max depth each tree model supports, and the increase in runtime as the depth increases.
 
 The linear regressions are evaluated on a medical cost prediction dataset which can be found at: [https://www.kaggle.com/datasets/hetmengar/medical-insurance-cost-prediction](https://www.kaggle.com/datasets/hetmengar/medical-insurance-cost-prediction).
 
@@ -89,7 +89,13 @@ cd python
 python3 benchmark_dt.py
 ```
 
-The results are printed to the console and logged to `benchmark_lr.log` and `benchmark_dt.log`. The results will also be exported to `python/results/` with two CSV files: `linear_regression.csv` and `decision_tree.csv`.
+To run the decision tree depth suite run:
+```bash
+cd python
+python3 benchmark_dt_depth.py
+```
+
+The results are printed to the console and logged to `benchmark_lr.log`, `benchmark_dt.log` and `benchmark_dt_depth.log`. The results will also be exported to `python/results/` with three CSV files: `linear_regression.csv`, `decision_tree.csv` and `depth_benchmark.csv`. The depth benchmarks also create figures for the mean initialization time, mean encryption time, mean inference time and mean depcryption time as the depth icnerases.
 
 You can also run the tests using the `run_benchmark.sh` script. The script runs both linear regression and decision tree benchmarks.
 

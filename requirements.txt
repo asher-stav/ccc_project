@@ -3,4 +3,5 @@ openpyxl
 scikit-learn
 pytest
 numpy
+matplotlib
 kagglehub[pandas-datasets]
